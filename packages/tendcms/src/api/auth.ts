@@ -509,6 +509,8 @@ export function createAuthRoutes(options: AuthOptions): Hono {
         addressFrom: address.source,
         addressIsPublic: address.isPublic,
         visibility: (await settingValue(orm, "visibility")).mode,
+        // Times something is set to go on the site at are on the site's clocks.
+        timezone: site?.timezone ?? "UTC",
       },
       starter: setup?.starter ?? null,
       platform: options.platform ?? "local",

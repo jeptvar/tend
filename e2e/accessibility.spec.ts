@@ -451,6 +451,27 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "the success screen");
     });
 
+    test("publishing later has no accessibility violations", async ({ page, signedIn }) => {
+      const post = await createEntry(page, signedIn, { title: "Later" });
+      await page.goto(`${signedIn.base}/admin/posts/${post.id}`);
+      await page.getByRole("button", { name: "Publish post" }).click();
+      const review = page.getByRole("dialog", { name: "Ready to publish?" });
+      await review.getByRole("radio", { name: "Later" }).check();
+      await expect(review.getByLabel("Time")).toBeVisible();
+      await expectNoViolations(page, "the review, for later");
+      await review.getByRole("button", { name: "Schedule post" }).click();
+      await expect(
+        page.getByRole("dialog", { name: /^Your post goes on your site/ }),
+      ).toBeVisible();
+      await expectNoViolations(page, "the screen after scheduling");
+      await page.getByRole("button", { name: "Keep editing" }).click();
+      await expect(page.getByTestId("save-status")).toContainText("Goes on your site");
+      await expectNoViolations(page, "a scheduled post");
+      await page.goto(`${signedIn.base}/admin/posts?show=scheduled`);
+      await expect(page.getByText(/^Goes on /)).toBeVisible();
+      await expectNoViolations(page, "the scheduled posts");
+    });
+
     test("preview and History have no accessibility violations", async ({ page, signedIn }) => {
       const post = await createEntry(page, signedIn, { title: "A post", publish: true });
       await page.goto(`${signedIn.base}/admin/posts/${post.id}`);

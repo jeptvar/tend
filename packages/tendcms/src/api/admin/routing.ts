@@ -16,6 +16,8 @@ export interface AdminOptions {
   now?: (() => number) | undefined;
   /** Called after anything that changes what visitors see. */
   onSiteChanged: (changedPath?: string) => void;
+  /** Called after something is set to go on the site later, or no longer is. */
+  onScheduleChanged?: (() => void) | undefined;
   /** How something would look on the site. Missing only in tests that don't need it. */
   preview?: ((input: PreviewInput) => Promise<string>) | undefined;
 }

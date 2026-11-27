@@ -67,6 +67,7 @@ import {
   withoutEntry,
 } from "../lib/queries.ts";
 import { SiteStyle } from "../lib/site-style.tsx";
+import { siteTimeText } from "../lib/zoned-time.ts";
 
 // PLAN.md §5: a copy on this device almost straight away, and the server soon after.
 const HOLD_DELAY_MS = 250;
@@ -256,6 +257,8 @@ function readDraft(source: DraftSource): EditorDraft {
 type Activity =
   | "preparing"
   | "publishing"
+  | "scheduling"
+  | "unscheduling"
   | "unpublishing"
   | "trashing"
   | "restoring"
@@ -378,6 +381,10 @@ function EditorScreen({
 
   const listPath = type === "post" ? "/posts" : "/pages";
   const isLive = current.url !== null;
+  /** When it goes on the site by itself, if it's scheduled. */
+  const waitingFor = !isLive && current.status === "scheduled" ? current.publishAt : null;
+  /** The time it was set to go on the site at, and couldn't. */
+  const missedAt = !isLive && current.status === "draft" ? current.publishAt : null;
   const inTrash = current.trashedAt !== null;
   const canPublishRole = me.user.role !== "writer";
   const hasPendingChanges = isLive && (current.dirty || unsaved);
@@ -408,9 +415,9 @@ function EditorScreen({
   }
 
   /** Says it to a screen reader, even if it's the same words as last time. */
-  function announce(id: string): void {
+  function announce(id: string, values?: Record<string, string>): void {
     setAnnouncement("");
-    const words = intl.formatMessage({ id });
+    const words = intl.formatMessage({ id }, values);
     requestAnimationFrame(() => setAnnouncement(words));
   }
 
@@ -838,7 +845,8 @@ function EditorScreen({
     };
   }
 
-  async function publishNow(options: { addToMenu?: boolean } = {}): Promise<void> {
+  /** With a time, it goes on the site by itself then instead. */
+  async function publishNow(options: { addToMenu?: boolean; at?: number } = {}): Promise<void> {
     const s = session.current;
     const sent = s.saved;
     acceptAnswer(
@@ -943,14 +951,83 @@ function EditorScreen({
     });
   }
 
-  function onConfirmPublish(options: { addToMenu: boolean }): void {
+  function onConfirmPublish(options: { addToMenu: boolean; at?: number }): void {
     const firstTime = session.current.entry.url === null;
-    run("publishing", async () => {
+    run(options.at === undefined ? "publishing" : "scheduling", async () => {
       await saveFirst();
       await publishNow(options);
       setReview((open) => (open && firstTime ? { ...open, done: true } : null));
       if (!firstTime) sayPublished(session.current.entry.url);
     });
+  }
+
+  /** It won't go on the site by itself after all. Undo sets the same time again. */
+  function onKeepDraft(): void {
+    run("unscheduling", async () => {
+      await saveFirst();
+      const s = session.current;
+      const sent = s.saved;
+      const reply = await api<EntryFull & { wasAt: number | null }>(
+        `/admin/entries/${entry.id}/unschedule`,
+        actionBody(),
+      );
+      acceptAnswer(reply, sent);
+      setReview(null);
+      const { wasAt } = reply;
+      s.undoToast = showToast({
+        message: intl.formatMessage({ id: "editor.unscheduled" }),
+        ...(wasAt !== null
+          ? {
+              action: {
+                label: intl.formatMessage({ id: "list.undo" }),
+                run: () => {
+                  run(
+                    "scheduling",
+                    async () => {
+                      const kept = session.current.saved;
+                      acceptAnswer(
+                        await api<EntryFull>(
+                          `/admin/entries/${entry.id}/publish`,
+                          actionBody({ at: wasAt }),
+                        ),
+                        kept,
+                      );
+                      statusRef.current?.focus();
+                    },
+                    { wait: true, evenIfClosed: true },
+                  );
+                },
+              },
+            }
+          : {}),
+      });
+    });
+  }
+
+  /**
+   * After its time, the server will have put it on the site by itself, or found it couldn't.
+   * This takes that in, but only while nothing is being saved or waiting to be, and the
+   * server's version is still the one this window saved, as it is after that. Otherwise the
+   * answer to the next save says the same.
+   */
+  async function lookAfterItsTime(): Promise<"again" | "done"> {
+    const s = session.current;
+    if (s.closed || s.done || s.busy || differsFromSaved()) return "done";
+    let next: EntryFull;
+    try {
+      next = await api<EntryFull>(`/admin/entries/${entry.id}`);
+    } catch {
+      return "again";
+    }
+    if (s.closed || s.done || s.busy || differsFromSaved() || next.rev !== s.rev) return "done";
+    // The server's clock can be a moment behind this one.
+    if (next.status === "scheduled") return "again";
+    acceptAnswer(next, s.saved);
+    if (next.url !== null) announce("status.onSite");
+    else if (next.publishAt !== null) {
+      announce("editor.missed", { when: siteTimeText(intl, next.publishAt, me.site.timezone) });
+    }
+    return "done";
   }
 
   function onUnpublish(): void {
@@ -1256,8 +1333,29 @@ function EditorScreen({
   }
 
   // Latest versions of these, for listeners that outlive a render.
-  const handlers = useRef({ settle, autosave, saveNowByHand });
-  handlers.current = { settle, autosave, saveNowByHand };
+  const handlers = useRef({ settle, autosave, saveNowByHand, lookAfterItsTime });
+  handlers.current = { settle, autosave, saveNowByHand, lookAfterItsTime };
+
+  // When its time comes, the server puts it on the site by itself, and this hears about it.
+  useEffect(() => {
+    if (waitingFor === null) return;
+    const wait = waitingFor - Date.now();
+    // Nobody keeps it open that long, and their next save brings the news anyway.
+    if (wait > DAY_MS) return;
+    let stopped = false;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      void handlers.current.lookAfterItsTime().then((next) => {
+        if (!stopped && next === "again" && tries++ < 12) timer = setTimeout(look, 5_000);
+      });
+    };
+    timer = setTimeout(look, Math.max(wait, 0) + 1_500);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [waitingFor]);
 
   // This window is open, so what it's holding isn't anybody else's to pick up.
   useEffect(() => {
@@ -1504,10 +1602,17 @@ function EditorScreen({
                   : saving || unsaved
                     ? "editor.saving"
                     : !isLive
-                      ? "editor.saved"
+                      ? waitingFor !== null
+                        ? "editor.scheduled"
+                        : missedAt !== null
+                          ? "editor.missed"
+                          : "editor.saved"
                       : current.dirty
                         ? "status.changes"
                         : "status.onSite";
+  const statusWhen = waitingFor ?? missedAt;
+  const statusValues =
+    statusWhen === null ? undefined : { when: siteTimeText(intl, statusWhen, me.site.timezone) };
   const publishId = hasPendingChanges
     ? "editor.publishChanges"
     : isLive
@@ -1540,7 +1645,11 @@ function EditorScreen({
               ? "live"
               : statusId === "status.changes"
                 ? "waiting"
-                : "saved";
+                : statusId === "editor.missed"
+                  ? "trouble"
+                  : statusId === "editor.scheduled"
+                    ? "scheduled"
+                    : "saved";
   // On a phone it's a line of its own when it's long, rather than half the bar, and always for
   // something on the site, so the page doesn't move with every save.
   const longStatus =
@@ -1549,6 +1658,7 @@ function EditorScreen({
     look === "away" ||
     (activity !== null && activity !== "preparing") ||
     justUnpublished ||
+    statusWhen !== null ||
     pictures.going + pictures.failed > 0;
   const settingsName = intl.formatMessage({ id: `editor.settings.${type}` });
   const settings = (
@@ -1719,8 +1829,11 @@ function EditorScreen({
           </Link>
           {!isLive && !inTrash && (
             <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-sunken px-3 py-1 text-sm font-semibold max-md:hidden">
-              <span aria-hidden="true" className="size-2 rounded-full bg-edge" />
-              <FormattedMessage id="status.draft" />
+              <span
+                aria-hidden="true"
+                className={`size-2 rounded-full ${waitingFor === null ? "bg-edge" : "bg-brand"}`}
+              />
+              <FormattedMessage id={waitingFor === null ? "status.draft" : "list.scheduled"} />
             </span>
           )}
           <div
@@ -1742,13 +1855,17 @@ function EditorScreen({
                       ? "rounded-full font-semibold text-wait md:bg-wait-soft md:px-3 md:py-1"
                       : look === "trouble"
                         ? "font-medium text-danger"
-                        : "text-muted"
+                        : look === "scheduled"
+                          ? "font-medium text-ink"
+                          : "text-muted"
                 }`}
               >
                 {look === "saved" ? (
                   <Icon name="done" className="size-4.5" />
                 ) : look === "trouble" ? (
                   <Icon name="warning" className="size-4.5" />
+                ) : look === "scheduled" ? (
+                  <Icon name="clock" className="size-4.5" />
                 ) : (
                   <span
                     aria-hidden="true"
@@ -1761,7 +1878,7 @@ function EditorScreen({
                     }`}
                   />
                 )}
-                <FormattedMessage id={statusId} />
+                <FormattedMessage id={statusId} values={statusValues} />
               </span>
               {pictures.going > 0 && (
                 <span className="text-muted">
@@ -2078,6 +2195,7 @@ function EditorScreen({
           problem={problemText}
           canEditMenu={me.user.role === "admin" || me.user.role === "editor"}
           onPublish={onConfirmPublish}
+          onKeepDraft={onKeepDraft}
           onFix={(field) => {
             setReview(null);
             goToField(field);

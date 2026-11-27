@@ -19,6 +19,8 @@ export interface Me {
     /** Whether people anywhere could reach it there. */
     addressIsPublic: boolean;
     visibility: "public" | "coming_soon" | "private";
+    /** Whose clocks a time to publish at is on. */
+    timezone: string;
   };
   starter: "blog" | "business" | "blank" | null;
   /** Where Tend runs. */
@@ -47,6 +49,11 @@ export interface EntrySummary {
   rev: number;
   /** Where visitors can see it right now, if they can. */
   url: string | null;
+  /**
+   * When it goes on the site by itself, while it's scheduled. On a draft, the time it was
+   * meant to and couldn't, until someone does something about it.
+   */
+  publishAt: number | null;
   firstPublishedAt: number | null;
   createdAt: number;
   updatedAt: number;
@@ -114,8 +121,26 @@ export const SETUP_STATUS_KEY = ["setup-status"];
 export const ME_KEY = ["me"];
 
 /** The parts of a list of posts or pages, each with its own tab. */
-export const ENTRY_VIEWS = ["all", "drafts", "published", "trash"] as const;
+export const ENTRY_VIEWS = ["all", "drafts", "scheduled", "published", "trash"] as const;
 export type EntryView = (typeof ENTRY_VIEWS)[number];
+
+/** Longer than this, and a list may as well wait for whoever looks at it next. */
+const LOOK_AT_MOST_EVERY_MS = 60 * 60 * 1000;
+
+/**
+ * When a list showing these should ask again, because one of them is due to go on the site:
+ * just after its time, or false if none is. The server's clock may be a moment behind.
+ */
+export function nextScheduledLook(entries: EntrySummary[] | undefined): number | false {
+  const times = (entries ?? []).flatMap((entry) =>
+    entry.status === "scheduled" && entry.publishAt !== null ? [entry.publishAt] : [],
+  );
+  if (times.length === 0) return false;
+  const wait = Math.min(...times) - Date.now();
+  // Long gone and still waiting: the server isn't putting it on, and asking won't help.
+  if (wait < -LOOK_AT_MOST_EVERY_MS) return false;
+  return Math.min(Math.max(wait, 0) + 2_000, LOOK_AT_MOST_EVERY_MS);
+}
 
 /** Every list of one kind, whichever part of it and whatever was searched for. */
 export function entriesKey(type: EntryType) {

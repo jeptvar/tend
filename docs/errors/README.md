@@ -31,6 +31,7 @@ Every message Tend shows says what happened and what to do. These pages say more
 - [It's in the Trash](in_trash.md)
 - [It isn't in the Trash](not_in_trash.md)
 - [It isn't on your site](not_on_site.md)
+- [It's on your site now](on_site_now.md)
 - [It's already back on your site](already_on_site.md)
 - [It's on your site already](on_your_site.md)
 - [Something needs fixing](needs_fixing.md)

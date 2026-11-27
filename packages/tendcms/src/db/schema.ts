@@ -133,7 +133,10 @@ export const entries = sqliteTable(
     publishedRevId: text("published_rev_id").references((): AnySQLiteColumn => revisions.id, {
       onDelete: "set null",
     }),
+    /** When it goes on the site by itself, while it's scheduled. */
     publishAt: integer("publish_at"),
+    /** Who chose that time, who the version that goes on the site then is put down to. */
+    scheduledBy: text("scheduled_by").references(() => users.id, { onDelete: "set null" }),
     firstPublishedAt: integer("first_published_at"),
     reviewRequestedAt: integer("review_requested_at"),
     isExample: integer("is_example").notNull().default(0),

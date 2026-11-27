@@ -31,10 +31,12 @@ import {
   restoreEntry,
   restoreRevision,
   saveEntry,
+  scheduleEntry,
   searchLinkTargets,
   trashEntry,
   undoUnpublish,
   unpublishEntry,
+  unscheduleEntry,
   userName,
 } from "../../content/entries.ts";
 import { writeSetting } from "../../content/settings.ts";
@@ -58,8 +60,11 @@ const REVISION_PAGE_SIZE = 100;
 const typeSchema = z.enum(["post", "page"], { error: "That isn't a kind of content Tend knows." });
 
 const statusSchema = z
-  .enum(["draft", "published"], { error: "That isn't a part of the list." })
+  .enum(["draft", "scheduled", "published"], { error: "That isn't a part of the list." })
   .optional();
+
+/** A request that just missed its time still gets what was meant: on the site at once. */
+const JUST_MISSED_MS = 60_000;
 
 const createSchema = z.object({ type: typeSchema });
 
@@ -106,6 +111,17 @@ const actionSchema = z.object({
   addToMenu: z.boolean().optional(),
 });
 
+/**
+ * When something goes on the site by itself, in milliseconds since 1970. Left out, it's now.
+ * Read strictly, unlike the rest of an action: a time that can't be read mustn't become now.
+ */
+const atSchema = z.object({
+  at: z
+    .number({ error: "Choose a date and a time." })
+    .int({ error: "Choose a date and a time." })
+    .optional(),
+});
+
 /** What an action might say about itself. Nothing here is required. */
 async function actionBody(c: Context): Promise<z.infer<typeof actionSchema>> {
   const parsed = actionSchema.safeParse(await readJson(c));
@@ -136,6 +152,11 @@ export function summaryJson(entry: EntryRow) {
     rev: entry.rev,
     /** Where visitors can see it right now, if they can. */
     url: entry.liveSlug === null ? null : entryPath({ ...entry, slug: entry.liveSlug }),
+    /**
+     * When it goes on the site by itself, while it's scheduled. On a draft, the time it was
+     * meant to and couldn't, until someone does something about it.
+     */
+    publishAt: entry.publishAt,
     firstPublishedAt: entry.firstPublishedAt,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
@@ -336,11 +357,14 @@ export function registerEntryRoutes(routing: Routing, options: AdminOptions): vo
       limit: PAGE_SIZE + 1,
     });
     // For the tabs, whichever is open and whatever is being looked for.
-    const { all, drafts, published, trash } = await countEntries(orm, { type, authorId });
+    const { all, drafts, scheduled, published, trash } = await countEntries(orm, {
+      type,
+      authorId,
+    });
     return c.json({
       entries: await listJson(orm, rows.slice(0, PAGE_SIZE)),
       nextCursor: rows.length > PAGE_SIZE ? String(offset + PAGE_SIZE) : null,
-      counts: { all, drafts, published, trash },
+      counts: { all, drafts, scheduled, published, trash },
     });
   });
 
@@ -396,6 +420,22 @@ export function registerEntryRoutes(routing: Routing, options: AdminOptions): vo
 
   entryRoute("post", "/entries/:id/publish", "entry:publish", async (c, user, entry) => {
     const { editSession, editSeq, addToMenu } = await actionBody(c);
+    const { at } = parseBody(atSchema, await readJson(c));
+    if (at !== undefined && !(at <= now() && at > now() - JUST_MISSED_MS)) {
+      const scheduled = await scheduleEntry(orm, {
+        id: entry.id,
+        expectedRev: expectedRev(c),
+        at,
+        editSession,
+        editSeq,
+        authorId: user.id,
+        now: now(),
+      });
+      // The menu only shows what's on the site, so its link appears when this does.
+      if (addToMenu && can(user, "menu:manage")) await addToMainMenu(scheduled, user.id);
+      options.onScheduleChanged?.();
+      return c.json(await entryJson(scheduled));
+    }
     const published = await publishEntry(orm, {
       id: entry.id,
       expectedRev: expectedRev(c),
@@ -424,6 +464,21 @@ export function registerEntryRoutes(routing: Routing, options: AdminOptions): vo
       ...(await entryJson(result.entry)),
       wasLiveRevisionId: result.wasLiveRevisionId,
     });
+  });
+
+  entryRoute("post", "/entries/:id/unschedule", "entry:publish", async (c, user, entry) => {
+    const { editSession, editSeq } = await actionBody(c);
+    const result = await unscheduleEntry(orm, {
+      id: entry.id,
+      expectedRev: expectedRev(c),
+      editSession,
+      editSeq,
+      authorId: user.id,
+      now: now(),
+    });
+    options.onScheduleChanged?.();
+    // The time it had, so Undo can set it again while it's still to come.
+    return c.json({ ...(await entryJson(result.entry)), wasAt: result.wasAt });
   });
 
   entryRoute("post", "/entries/:id/undo-unpublish", "entry:publish", async (c, user, entry) => {

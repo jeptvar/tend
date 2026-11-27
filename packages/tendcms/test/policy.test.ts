@@ -135,6 +135,7 @@ const WHO: Record<string, Who> = {
   "POST /entries/:id/publish": "editors",
   "POST /entries/:id/unpublish": "editors",
   "POST /entries/:id/undo-unpublish": "editors",
+  "POST /entries/:id/unschedule": "editors",
   "POST /entries/:id/trash": "editors",
   "POST /entries/:id/restore": "editors",
   "POST /entries/:id/discard-changes": "editors",

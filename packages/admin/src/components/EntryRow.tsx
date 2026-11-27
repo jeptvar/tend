@@ -1,5 +1,6 @@
-import { FormattedMessage } from "react-intl";
+import { FormattedMessage, useIntl } from "react-intl";
 import type { EntrySummary } from "../lib/queries.ts";
+import { siteTimeText } from "../lib/zoned-time.ts";
 import { Icon } from "./icons.tsx";
 
 // What a post or a page looks like in a list: its picture, and where it is.
@@ -30,7 +31,31 @@ export function EntryPicture({
 }
 
 /** What someone needs to know about it at a glance, in plain words (PLAN.md P15). */
-export function EntryStatus({ entry }: { entry: Pick<EntrySummary, "url" | "dirty"> }) {
+export function EntryStatus({
+  entry,
+  timeZone,
+}: {
+  entry: Pick<EntrySummary, "url" | "dirty" | "status" | "publishAt">;
+  /** The site's, which a time to publish at is on. */
+  timeZone: string;
+}) {
+  const intl = useIntl();
+  if (entry.url === null && entry.publishAt !== null) {
+    const waiting = entry.status === "scheduled";
+    return (
+      <span
+        className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${
+          waiting ? "bg-sunken text-ink" : "bg-danger-soft text-danger"
+        }`}
+      >
+        <Icon name={waiting ? "clock" : "warning"} className="size-4 shrink-0" />
+        <FormattedMessage
+          id={waiting ? "status.scheduled" : "status.missed"}
+          values={{ when: siteTimeText(intl, entry.publishAt, timeZone, "short") }}
+        />
+      </span>
+    );
+  }
   const [id, look, dot] =
     entry.url === null
       ? ["status.draft", "bg-sunken text-ink", "bg-edge"]

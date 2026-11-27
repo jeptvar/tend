@@ -364,7 +364,7 @@ describe("the lists of posts and pages", () => {
 
   test("have a part for drafts, for what's on the site, and for the Trash, each counted", async () => {
     const { owner } = await someOfEach();
-    const counts = { all: 3, drafts: 1, published: 2, trash: 1 };
+    const counts = { all: 3, drafts: 1, scheduled: 0, published: 2, trash: 1 };
     expect(await listed(owner, "")).toEqual({
       titles: ["Winter again", "Summer 100% rye", "École d'été"],
       counts,
@@ -398,7 +398,7 @@ describe("the lists of posts and pages", () => {
     await write(writer, "post", "Mine");
     expect(await listed(writer, "")).toEqual({
       titles: ["Mine"],
-      counts: { all: 1, drafts: 1, published: 0, trash: 0 },
+      counts: { all: 1, drafts: 1, scheduled: 0, published: 0, trash: 0 },
     });
   });
 

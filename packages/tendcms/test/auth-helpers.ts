@@ -85,6 +85,8 @@ export async function makeApp(
     },
     pageCacheBytes: 0,
     now: () => clock.time,
+    // The test's clock only moves when it says so, so a real timer would never be on time.
+    scheduleTimer: false,
     onBackgroundWork: (work) => {
       background.add(work);
       void work.finally(() => background.delete(work));

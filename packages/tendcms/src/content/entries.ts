@@ -1,6 +1,7 @@
 import type { RunResult } from "better-sqlite3";
 import {
   and,
+  asc,
   count,
   desc,
   eq,
@@ -10,6 +11,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  lte,
   ne,
   or,
   sql,
@@ -47,6 +49,8 @@ export const KEEP_DAYS = 30;
 /** Automatic history keeps at most one version per this long. */
 const AUTOSAVE_REVISION_MS = 10 * 60 * 1000;
 const COPY_PREFIX = "Copy of ";
+/** How far ahead something can be set to go on the site. */
+const SCHEDULE_YEARS = 10;
 const REF_BATCH = 500;
 const TITLE_LIMIT = 200;
 
@@ -280,8 +284,11 @@ export async function getEntry(orm: Orm, id: string): Promise<Entry | undefined>
   return fetchEntry(orm, id);
 }
 
-/** The parts of a list. "changes" is what's on the site with newer edits that aren't. */
-export type EntryView = "all" | "drafts" | "published" | "changes" | "trash";
+/**
+ * The parts of a list. "changes" is what's on the site with newer edits that aren't, and
+ * "scheduled" what's set to go on the site by itself later.
+ */
+export type EntryView = "all" | "drafts" | "scheduled" | "published" | "changes" | "trash";
 
 export interface EntryFilter {
   /** Both kinds, when it isn't said. */
@@ -308,6 +315,7 @@ function inView(view: EntryView) {
   return and(
     isNull(entries.trashedAt),
     view === "drafts" ? eq(entries.status, "draft") : undefined,
+    view === "scheduled" ? eq(entries.status, "scheduled") : undefined,
     view === "published" || view === "changes" ? eq(entries.status, "published") : undefined,
     view === "changes" ? eq(entries.dirty, 1) : undefined,
   );
@@ -336,7 +344,13 @@ export async function listEntries(
     .select(rowColumns)
     .from(entries)
     .where(matching(input))
-    .orderBy(desc(entries.isHome), desc(entries.updatedAt), desc(entries.id))
+    .orderBy(
+      // What goes on the site first comes first.
+      ...(input.view === "scheduled" ? [asc(entries.publishAt)] : []),
+      desc(entries.isHome),
+      desc(entries.updatedAt),
+      desc(entries.id),
+    )
     .limit(input.limit)
     .offset(input.offset)
     .all();
@@ -405,6 +419,7 @@ export async function countEntries(
     .select({
       all: among("all"),
       drafts: among("drafts"),
+      scheduled: among("scheduled"),
       published: among("published"),
       changes: among("changes"),
       trash: among("trash"),
@@ -418,7 +433,7 @@ export async function countEntries(
       ),
     )
     .get();
-  return counts ?? { all: 0, drafts: 0, published: 0, changes: 0, trash: 0 };
+  return counts ?? { all: 0, drafts: 0, scheduled: 0, published: 0, changes: 0, trash: 0 };
 }
 
 /** Someone following "Try /blog/same-2" may type all of it, not just the last part. */
@@ -563,6 +578,16 @@ export async function checkAddress(
   };
 }
 
+/** Why this can't go on the site as it is, if there's a reason. */
+function publishProblem(db: Db, entry: Entry): ApiError | undefined {
+  if (entry.title.trim() === "") {
+    return new ApiError(400, "needs_fixing", "Give this a title before publishing.", {
+      field: "title",
+    });
+  }
+  return addressProblem(db, entry, publishSlug(entry));
+}
+
 /** Puts the working copy on the site. Runs inside a transaction: see publishEntry. */
 function publishInTransaction(
   db: Db,
@@ -572,17 +597,17 @@ function publishInTransaction(
     editSession?: string | undefined;
     editSeq?: number | undefined;
     now: number;
+    /**
+     * Its time came, and nobody pressed anything. The words haven't changed, so it isn't a new
+     * version: whoever has it open carries on saving without being told someone else changed it.
+     */
+    onTime?: boolean;
   },
 ): Entry {
-  const title = entry.title.trim();
-  if (title === "") {
-    throw new ApiError(400, "needs_fixing", "Give this a title before publishing.", {
-      field: "title",
-    });
-  }
-  const slug = publishSlug(entry);
-  const problem = addressProblem(db, entry, slug);
+  const problem = publishProblem(db, entry);
   if (problem) throw problem;
+  const title = entry.title.trim();
+  const slug = publishSlug(entry);
 
   const data = entryData(entry);
   const { html, text } = renderDoc(data.doc);
@@ -616,10 +641,16 @@ function publishInTransaction(
       liveSlug: slug,
       publishedRevId: revisionId,
       dirty: 0,
-      rev: entry.rev + 1,
-      updatedBy: input.authorId,
-      editSession: input.editSession ?? null,
-      editSeq: input.editSeq ?? null,
+      ...(input.onTime
+        ? {}
+        : {
+            rev: entry.rev + 1,
+            updatedBy: input.authorId,
+            editSession: input.editSession ?? null,
+            editSeq: input.editSeq ?? null,
+          }),
+      publishAt: null,
+      scheduledBy: null,
       firstPublishedAt: entry.firstPublishedAt ?? input.now,
       updatedAt: input.now,
     })
@@ -656,6 +687,209 @@ export async function publishEntry(
   );
 }
 
+/**
+ * Sets something that isn't on the site yet to go on it by itself at a time (PLAN.md §5). It's
+ * checked as publishing would check it, so a problem shows now rather than at that time.
+ */
+export async function scheduleEntry(
+  orm: Orm,
+  input: {
+    id: string;
+    expectedRev: number;
+    at: number;
+    editSession?: string | undefined;
+    editSeq?: number | undefined;
+    authorId: string;
+    now: number;
+  },
+): Promise<Entry> {
+  if (input.at <= input.now) {
+    throw new ApiError(400, "needs_fixing", "That time has passed.", {
+      field: "at",
+      fix: "Choose a time that's still to come, or publish it now.",
+    });
+  }
+  if (input.at > input.now + SCHEDULE_YEARS * 365 * DAY_MS) {
+    throw new ApiError(400, "needs_fixing", `Choose a time in the next ${SCHEDULE_YEARS} years.`, {
+      field: "at",
+    });
+  }
+  return orm.transaction(
+    (tx) => {
+      const entry = requireEntry(tx, input.id);
+      requireCurrentRev(entry, input.expectedRev, input);
+      if (entry.trashedAt !== null) {
+        throw new ApiError(409, "in_trash", "This is in the Trash.", {
+          fix: "Restore it before publishing.",
+        });
+      }
+      // Changes to what's on the site go on it with Publish changes: only something that isn't
+      // on it yet can wait for a time (PLAN.md §5).
+      if (entry.publishedRevId !== null) {
+        throw new ApiError(
+          409,
+          "on_site_now",
+          "This is on your site now, so it can't wait for a time.",
+          {
+            fix: "Publish changes to put what you've changed on your site.",
+          },
+        );
+      }
+      const problem = publishProblem(tx, entry);
+      if (problem) throw problem;
+      tx.update(entries)
+        .set({
+          status: "scheduled",
+          publishAt: input.at,
+          scheduledBy: input.authorId,
+          rev: entry.rev + 1,
+          updatedBy: input.authorId,
+          editSession: input.editSession ?? null,
+          editSeq: input.editSeq ?? null,
+          updatedAt: input.now,
+        })
+        .where(eq(entries.id, entry.id))
+        .run();
+      return requireEntry(tx, entry.id);
+    },
+    { behavior: "immediate" },
+  );
+}
+
+/**
+ * Keeps it a draft: it won't go on the site by itself. This also puts away the note about a
+ * time that went by without it going on. Asking twice changes nothing.
+ */
+export async function unscheduleEntry(
+  orm: Orm,
+  input: {
+    id: string;
+    expectedRev: number;
+    editSession?: string | undefined;
+    editSeq?: number | undefined;
+    authorId: string;
+    now: number;
+  },
+): Promise<{ entry: Entry; wasAt: number | null }> {
+  return orm.transaction(
+    (tx) => {
+      const entry = requireEntry(tx, input.id);
+      // Gone on the site already, or kept a draft from another window: nothing to do.
+      if (entry.status === "published" || entry.publishAt === null) {
+        return { entry, wasAt: null };
+      }
+      requireCurrentRev(entry, input.expectedRev, input);
+      tx.update(entries)
+        .set({
+          status: "draft",
+          publishAt: null,
+          scheduledBy: null,
+          rev: entry.rev + 1,
+          updatedBy: input.authorId,
+          editSession: input.editSession ?? null,
+          editSeq: input.editSeq ?? null,
+          updatedAt: input.now,
+        })
+        .where(eq(entries.id, entry.id))
+        .run();
+      return {
+        entry: requireEntry(tx, entry.id),
+        // Only a time that's still to come can be set again.
+        wasAt: entry.status === "scheduled" ? entry.publishAt : null,
+      };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+/** When the next thing that's scheduled goes on the site, if anything is. */
+export function nextScheduledAt(orm: Orm): number | null {
+  const row = orm
+    .select({ at: sql<number | null>`min(${entries.publishAt})` })
+    .from(entries)
+    .where(and(eq(entries.status, "scheduled"), isNull(entries.trashedAt)))
+    .get();
+  return row?.at ?? null;
+}
+
+export interface DueResult {
+  published: Entry[];
+  /** Back to being drafts, because something stopped them going on the site. */
+  missed: { entry: Entry; problem: ApiError }[];
+  /** The database was busy with something else, so the rest wait for the next look. */
+  busy: boolean;
+}
+
+/** Not a new version of the words: whoever has it open carries on as they were. */
+function backToDraft(db: Db, id: string, now: number): Entry {
+  db.update(entries)
+    .set({ status: "draft", scheduledBy: null, updatedAt: now })
+    .where(and(eq(entries.id, id), eq(entries.status, "scheduled")))
+    .run();
+  return requireEntry(db, id);
+}
+
+/**
+ * Puts on the site whatever was set to go on by now. One that can't go on as it is, because it
+ * has no title or another page took its address, is a draft again. It keeps the time it was
+ * meant for, so the editor can say it didn't go on.
+ */
+export function publishDue(orm: Orm, now: number): DueResult {
+  const due = orm
+    .select({ id: entries.id })
+    .from(entries)
+    .where(
+      and(eq(entries.status, "scheduled"), lte(entries.publishAt, now), isNull(entries.trashedAt)),
+    )
+    .orderBy(asc(entries.publishAt), asc(entries.id))
+    .all();
+  const result: DueResult = { published: [], missed: [], busy: false };
+  for (const { id } of due) {
+    // One at a time, so one that can't go on doesn't hold back the rest.
+    let outcome: { published: Entry } | { missed: Entry; problem: ApiError } | undefined;
+    try {
+      outcome = orm.transaction(
+        (tx) => {
+          const entry = fetchEntry(tx, id);
+          // Changed since it was found: published, kept a draft, or moved to the Trash.
+          if (entry?.status !== "scheduled" || entry.trashedAt !== null) return undefined;
+          if (entry.publishAt === null || entry.publishAt > now) return undefined;
+          const problem = publishProblem(tx, entry);
+          if (problem) return { missed: backToDraft(tx, id, now), problem };
+          return {
+            published: publishInTransaction(tx, entry, {
+              authorId: entry.scheduledBy,
+              now,
+              onTime: true,
+            }),
+          };
+        },
+        { behavior: "immediate" },
+      );
+    } catch (error) {
+      // Busy with something else for longer than SQLite waits: the next look tries again.
+      if ((error as { code?: unknown }).code === "SQLITE_BUSY") {
+        result.busy = true;
+        break;
+      }
+      // Something unexpected about this one. It mustn't hold back the rest, or be tried again
+      // with every request, so it's a draft again, as one that can't go on is.
+      outcome = {
+        missed: orm.transaction((tx) => backToDraft(tx, id, now), { behavior: "immediate" }),
+        problem: new ApiError(
+          500,
+          "unexpected",
+          `Something went wrong: ${(error as Error).message}`,
+          { fix: "Open it, then publish it again." },
+        ),
+      };
+    }
+    if (outcome && "published" in outcome) result.published.push(outcome.published);
+    else if (outcome) result.missed.push({ entry: outcome.missed, problem: outcome.problem });
+  }
+  return result;
+}
+
 function offTheSite(
   input: {
     now: number;
@@ -669,6 +903,8 @@ function offTheSite(
     status: "draft" as const,
     liveSlug: null,
     publishedRevId: null,
+    publishAt: null,
+    scheduledBy: null,
     dirty: 0,
     rev: entry.rev + 1,
     updatedBy: input.authorId,

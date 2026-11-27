@@ -55,6 +55,20 @@ Later changes are saved as you make them, and stay off your site too. The status
 
 **Preview** shows how it will look, on a computer and on a phone.
 
+## Publish later
+
+Something that isn't on your site yet can go on it by itself, at a time you choose.
+
+1. Choose **Publish post**, then **Later**.
+2. Choose a date and a time. They're on your site's clock, in the time zone from **Settings → General**, wherever you are as you write.
+3. Choose **Schedule post**.
+
+Until then, it's in the **Scheduled** part of Posts or Pages, and on Overview. Whatever you change before its time goes on with it. Nobody has to be signed in at that time. If Tend isn't running then, on a computer that's asleep say, it goes on as soon as Tend runs again.
+
+To change the time, or to put it on your site now instead, choose **Publish post** again. **Keep it a draft** takes the time away.
+
+If it can't go on at its time, because it has no title or another page took its address, it stays a draft. The editor says it didn't go on, and **Publish post** says why.
+
 ## Get something back
 
 - **Undo** and **Redo** are in the toolbar.

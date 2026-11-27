@@ -14,6 +14,7 @@ import {
 } from "./api/restores.ts";
 import { isForeignRequest } from "./auth/csrf.ts";
 import { currentUser } from "./auth/current-user.ts";
+import { Schedules } from "./content/schedules.ts";
 import { MAX_UPLOAD_BYTES } from "./media/process.ts";
 import { MediaStore } from "./media/store.ts";
 import { createSite } from "./site/router.ts";
@@ -44,6 +45,11 @@ export interface AppOptions
   uploadIdleMs?: number;
   /** See SiteOptions.onBackgroundWork: tests wait for it rather than for a guessed time. */
   onBackgroundWork?: ((work: Promise<unknown>) => void) | undefined;
+  /**
+   * Whether a timer puts scheduled posts and pages on the site at their time. Tests move their
+   * own clock and turn it off: anything asked of the server still puts on what's due first.
+   */
+  scheduleTimer?: boolean | undefined;
 }
 
 const AUTH_BODY_LIMIT_BYTES = 64 * 1024;
@@ -332,7 +338,21 @@ export function createApp(options: AppOptions): Hono {
   const onSiteChanged = (path?: string) => {
     address.refresh();
     site.changed(path);
+    // Published, taken off, restored: what goes on the site next may have changed too.
+    schedules.changed();
   };
+  const schedules = new Schedules({
+    orm: options.orm,
+    now,
+    onPublished: (path) => onSiteChanged(path),
+    timer: options.scheduleTimer ?? true,
+    paused: () => restoring.now,
+  });
+  // Before anything is answered, so whoever asks just after a post's time gets it.
+  app.use("*", async (_c, next) => {
+    schedules.catchUp();
+    await next();
+  });
 
   app.route(
     "/api/auth",
@@ -346,6 +366,7 @@ export function createApp(options: AppOptions): Hono {
       address,
       now: options.now,
       onSiteChanged,
+      onScheduleChanged: () => schedules.changed(),
       preview: (input) => site.preview(input),
       themes: site.themes,
       platform: options.platform,

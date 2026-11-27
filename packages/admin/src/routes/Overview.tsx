@@ -20,8 +20,9 @@ import { Waiting } from "../components/Waiting.tsx";
 import { api } from "../lib/api.ts";
 import { bytesText } from "../lib/bytes.ts";
 import { onThisComputer } from "../lib/hosts.ts";
-import type { EntrySummary, Me } from "../lib/queries.ts";
+import { type EntrySummary, type Me, nextScheduledLook } from "../lib/queries.ts";
 import { BACKUPS_KEY, type BackupsInfo } from "../lib/site.ts";
+import { siteTimeText } from "../lib/zoned-time.ts";
 
 type StepId =
   | "home"
@@ -54,6 +55,8 @@ interface OverviewInfo {
   /** On the site, with newer edits that aren't. */
   changes: Part;
   drafts: Part;
+  /** Set to go on the site by itself, the soonest first. */
+  scheduled: Part;
   steps: { id: StepId; done: boolean }[];
   activity: Activity[];
   disk: { total: number; free: number; low: boolean } | null;
@@ -263,7 +266,17 @@ function SitePicture({ name }: { name: string }) {
   );
 }
 
-function EntryLinks({ part, more }: { part: Part; more?: ReactNode }) {
+function EntryLinks({
+  part,
+  more,
+  timeZone,
+}: {
+  part: Part;
+  more?: ReactNode;
+  /** For a part that's waiting for its time: the site's, which it's said on. */
+  timeZone?: string;
+}) {
+  const intl = useIntl();
   return (
     <>
       <ul className="mt-2 divide-y divide-line">
@@ -280,7 +293,14 @@ function EntryLinks({ part, more }: { part: Part; more?: ReactNode }) {
               <p className="text-sm text-muted">
                 <FormattedMessage id={`overview.kind.${entry.type}`} />
                 {" · "}
-                <FormattedDate value={entry.updatedAt} dateStyle="medium" />
+                {timeZone && entry.publishAt !== null ? (
+                  <FormattedMessage
+                    id="overview.goesOn"
+                    values={{ when: siteTimeText(intl, entry.publishAt, timeZone, "short") }}
+                  />
+                ) : (
+                  <FormattedDate value={entry.updatedAt} dateStyle="medium" />
+                )}
               </p>
             </div>
             <Icon name="right" className="size-4 text-muted" />
@@ -502,6 +522,7 @@ function OverviewScreen({ me }: { me: Me }) {
   const overview = useQuery({
     queryKey: OVERVIEW_KEY,
     queryFn: () => api<OverviewInfo>("/admin/overview"),
+    refetchInterval: (query) => nextScheduledLook(query.state.data?.scheduled.entries),
   });
   const info = overview.data;
   const canEditPages = me.user.role === "admin" || me.user.role === "editor";
@@ -606,6 +627,32 @@ function OverviewScreen({ me }: { me: Me }) {
       {info ? (
         <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
           {me.user.isOwner && <BackupReminder />}
+          {info.scheduled.count > 0 && (
+            <Card heading={<FormattedMessage id="overview.scheduled" />}>
+              <EntryLinks
+                part={info.scheduled}
+                timeZone={me.site.timezone}
+                more={
+                  info.scheduled.count > info.scheduled.entries.length && (
+                    <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
+                      <FormattedMessage
+                        id="overview.more"
+                        values={{ count: info.scheduled.count - info.scheduled.entries.length }}
+                      />
+                      <Link href="/posts?show=scheduled" className={textLinkClass}>
+                        <FormattedMessage id="overview.scheduledPosts" />
+                      </Link>
+                      {canEditPages && (
+                        <Link href="/pages?show=scheduled" className={textLinkClass}>
+                          <FormattedMessage id="overview.scheduledPages" />
+                        </Link>
+                      )}
+                    </p>
+                  )
+                }
+              />
+            </Card>
+          )}
           {info.drafts.count > 0 && (
             <Card heading={<FormattedMessage id="overview.drafts" />}>
               <EntryLinks

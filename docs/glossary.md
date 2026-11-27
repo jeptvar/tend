@@ -9,6 +9,7 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Draft**, **Published** | Whether it's on the site | Status, state |
 | **Changes saved, not on your site yet** | Published, with newer edits | Dirty, pending |
 | **Publish**, **Publish changes** | Putting it on the site | Deploy, push |
+| **Later**, **Scheduled** | Set to go on the site by itself at a time | Queued, timed post |
 | **On your site** | Visitors can see it | Live, unless anyone can reach the site |
 | **Homepage** | The page at the site's own address | Front page, index |
 | **Site menu** | The links at the top and bottom | Navigation, nav |

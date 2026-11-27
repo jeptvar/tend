@@ -31,6 +31,7 @@ import {
   entryKey,
   entryListKey,
   type Me,
+  nextScheduledLook,
   withoutEntry,
 } from "../lib/queries.ts";
 
@@ -43,6 +44,7 @@ const WORTH_SEARCHING = 10;
 const VIEW_QUERY: Record<EntryView, string> = {
   all: "",
   drafts: "&status=draft",
+  scheduled: "&status=scheduled",
   published: "&status=published",
   trash: "&view=trash",
 };
@@ -98,6 +100,10 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
       api<EntryPage>(
         `/admin/entries?type=${type}${VIEW_QUERY[view]}${search ? `&q=${encodeURIComponent(search)}` : ""}&cursor=${pageParam}`,
       ),
+    // What goes on the site by itself moves from Scheduled to Published without anyone pressing
+    // anything, so the list asks again just after it should have.
+    refetchInterval: (query) =>
+      nextScheduledLook(query.state.data?.pages.flatMap((page) => page.entries)),
   });
   const rows = list.data?.pages.flatMap((page) => page.entries);
   // Kept while another part loads, so the tabs don't jump about.
@@ -332,7 +338,7 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
                     <FormattedMessage id="list.homepage" />
                   </span>
                 )}
-                <EntryStatus entry={entry} />
+                <EntryStatus entry={entry} timeZone={me.site.timezone} />
                 <span className="text-sm text-muted sm:min-w-24 sm:text-right">
                   <FormattedDate value={entry.updatedAt} dateStyle="medium" />
                 </span>
