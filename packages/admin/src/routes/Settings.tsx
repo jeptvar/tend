@@ -52,8 +52,17 @@ import {
   type Visibility,
   type VisitorStats,
 } from "../lib/site.ts";
+import { SiteHealthSection } from "./settings/SiteHealth.tsx";
 
-const SECTIONS = ["general", "business", "search", "stats", "advanced", "backups"] as const;
+const SECTIONS = [
+  "general",
+  "business",
+  "search",
+  "stats",
+  "advanced",
+  "backups",
+  "health",
+] as const;
 type Section = (typeof SECTIONS)[number];
 
 const inputClass =
@@ -1413,7 +1422,7 @@ function SettingsScreen({ me, section }: { me: Me; section: Section }) {
               <Link
                 href={`/settings/${name}`}
                 aria-current={name === section ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-xl px-4 focus-visible:outline-3 focus-visible:outline-brand ${
+                className={`inline-flex min-h-11 items-center rounded-xl px-3 focus-visible:outline-3 focus-visible:outline-brand ${
                   name === section
                     ? "bg-surface font-semibold shadow-xs ring-1 ring-line"
                     : "font-medium text-muted hover:text-ink"
@@ -1432,6 +1441,7 @@ function SettingsScreen({ me, section }: { me: Me; section: Section }) {
         {section === "stats" && <StatsSection />}
         {section === "advanced" && <AdvancedSection />}
         {section === "backups" && <BackupsSection me={me} />}
+        {section === "health" && <SiteHealthSection me={me} />}
       </div>
     </AdminLayout>
   );

@@ -270,11 +270,22 @@ export async function pretendDataIsAtRisk(
   });
 }
 
-/** As the admin is told while TEND_RECOVERY is set (PLAN.md J7). */
+/** Another name for this computer, which the admin doesn't count as it: as if it were online. */
+export function elsewhere(site: Site): string {
+  return site.base.replace("//localhost:", "//rise.localhost:");
+}
+
+/** What Site Health says while TEND_RECOVERY is set (PLAN.md J7), which unit tests check. */
+export const RECOVERY_SET =
+  "TEND_RECOVERY is set, so anyone who can read Tend's log can get into the Owner's account. Once the Owner is back in, remove it where Tend runs, then start Tend again.";
+
+/** As Site Health is told while TEND_RECOVERY is set. */
 export async function pretendRecoveryIsSet(page: Page): Promise<void> {
-  await page.route("**/api/auth/me", async (route) => {
+  await page.route("**/api/admin/health", async (route) => {
     const reply = await route.fetch();
-    await route.fulfill({ response: reply, json: { ...(await reply.json()), recoverySet: true } });
+    const health = await reply.json();
+    const findings = [{ kind: "FIX", topic: "signin", text: RECOVERY_SET }, ...health.findings];
+    await route.fulfill({ response: reply, json: { ...health, findings } });
   });
 }
 

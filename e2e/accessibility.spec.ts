@@ -209,6 +209,7 @@ async function adminScreens(page: Page, site: Site): Promise<[string, string][]>
     ["settings: visitor stats", "/admin/settings/stats"],
     ["settings: advanced", "/admin/settings/advanced"],
     ["settings: backups", "/admin/settings/backups"],
+    ["settings: site health", "/admin/settings/health"],
     ["people", "/admin/people"],
     ["account", "/admin/account"],
     ["help", "/admin/help"],
@@ -312,7 +313,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${signedIn.base}/admin/help`);
       await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
       for (const summary of await page.locator("summary").all()) await summary.click();
-      await expect(page.getByText(/gets security fixes until/)).toBeVisible();
+      await expect(page.getByRole("link", { name: "Go to Site Health" })).toBeVisible();
       await expectNoViolations(page, "help, with everything open");
 
       await page.setViewportSize({ width: 375, height: 812 });
@@ -386,12 +387,18 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "at risk");
     });
 
-    test("TEND_RECOVERY's warning has no accessibility violations", async ({ page, signedIn }) => {
+    test("something to fix has no accessibility violations, on Overview or Site Health", async ({
+      page,
+      signedIn,
+    }) => {
       await pretendRecoveryIsSet(page);
       await page.goto(`${signedIn.base}/admin/`);
-      await expect(page.getByRole("region", { name: "TEND_RECOVERY is still set" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Something needs fixing" })).toBeVisible();
       await page.waitForLoadState("networkidle");
-      await expectNoViolations(page, "TEND_RECOVERY set");
+      await expectNoViolations(page, "overview, with something to fix");
+      await page.goto(`${signedIn.base}/admin/settings/health`);
+      await expect(page.getByRole("region", { name: "Signing in" })).toBeVisible();
+      await expectNoViolations(page, "site health, with something to fix");
     });
 
     test("the editor has no accessibility violations, whatever's open", async ({
@@ -658,6 +665,7 @@ test.describe("at phone widths", () => {
       "/admin/settings/stats",
       "/admin/settings/advanced",
       "/admin/settings/backups",
+      "/admin/settings/health",
       "/admin/people",
       "/admin/account",
       "/admin/help",
@@ -723,6 +731,7 @@ test.describe("at phone widths", () => {
       "/admin/settings/stats",
       "/admin/settings/advanced",
       "/admin/settings/backups",
+      "/admin/settings/health",
       "/admin/pages",
       "/admin/people",
       "/admin/account",

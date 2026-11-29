@@ -81,25 +81,20 @@ describe("getting back in with it", () => {
 });
 
 describe("while it's set", () => {
-  test("Admins are told, on every screen and in Help, and others aren't", async () => {
+  test("Site Health says so, as something to fix about signing in", async () => {
     const made = await makeApp({ recoverySet: true });
     const owner = await setUp(made);
-    const editor = await signedInAs(made, "editor");
-    expect((await (await owner.get("/api/auth/me")).json()).recoverySet).toBe(true);
-    expect((await (await editor.client.get("/api/auth/me")).json()).recoverySet).toBe(false);
     const { findings } = await (await owner.get("/api/admin/health")).json();
-    expect(findings).toContainEqual(
-      expect.objectContaining({
-        kind: "FIX",
-        text: expect.stringContaining("TEND_RECOVERY is set"),
-      }),
-    );
+    expect(findings).toContainEqual({
+      kind: "FIX",
+      topic: "signin",
+      text: expect.stringContaining("TEND_RECOVERY is set"),
+    });
   });
 
   test("nothing is said once it isn't", async () => {
     const made = await makeApp();
     const owner = await setUp(made);
-    expect((await (await owner.get("/api/auth/me")).json()).recoverySet).toBe(false);
     const { findings } = await (await owner.get("/api/admin/health")).json();
     expect(JSON.stringify(findings)).not.toContain("TEND_RECOVERY");
   });

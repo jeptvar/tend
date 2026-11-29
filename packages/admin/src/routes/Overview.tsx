@@ -19,6 +19,7 @@ import { Problem } from "../components/Problem.tsx";
 import { Waiting } from "../components/Waiting.tsx";
 import { api } from "../lib/api.ts";
 import { bytesText } from "../lib/bytes.ts";
+import { addressState, tally, useHealth } from "../lib/health.ts";
 import { onThisComputer } from "../lib/hosts.ts";
 import { type EntrySummary, type Me, nextScheduledLook } from "../lib/queries.ts";
 import { BACKUPS_KEY, type BackupsInfo } from "../lib/site.ts";
@@ -64,6 +65,12 @@ interface OverviewInfo {
 }
 
 const OVERVIEW_KEY = ["overview"];
+
+/**
+ * What has a notice of its own: a data folder that would be lost, on every screen (§13), and
+ * pictures that can't be added, here and in Media.
+ */
+const NOTICED_ALREADY = new Set(["kept", "pictures"]);
 
 /** How often the Owner is reminded to download a backup (PLAN.md §13): once a month. */
 const BACKUP_REMINDER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -123,6 +130,39 @@ function BackupReminder() {
       </p>
       <Link href="/settings/backups" className={textLinkClass}>
         <FormattedMessage id="overview.backup.link" />
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * What Site Health says has to be fixed, where Admins land, so that it isn't missed. A data
+ * folder that would be lost has a notice on every screen, and pictures have one above this.
+ */
+function FixNotice() {
+  const health = useHealth();
+  const fixes = (health.data?.findings ?? []).filter(
+    (finding) => finding.kind === "FIX" && !NOTICED_ALREADY.has(finding.topic),
+  );
+  if (fixes.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="overview-fix"
+      className="mt-6 rounded-2xl border-2 border-danger bg-danger-soft p-5 [overflow-wrap:anywhere]"
+    >
+      <h2 id="overview-fix" className="text-lg font-semibold text-danger">
+        <FormattedMessage id="overview.fix" values={{ count: fixes.length }} />
+      </h2>
+      <ul className="mt-1 grid gap-1">
+        {fixes.map((finding) => (
+          <li key={finding.text}>{finding.text}</li>
+        ))}
+      </ul>
+      <Link href="/settings/health" className={`${textLinkClass} underline`}>
+        <FormattedMessage
+          id="help.goTo"
+          values={{ place: <FormattedMessage id="settings.health" /> }}
+        />
       </Link>
     </section>
   );
@@ -469,8 +509,10 @@ function ActivityText({ activity }: { activity: Activity }) {
   );
 }
 
-function ThisServer({ info }: { info: OverviewInfo }) {
+function ThisServer({ info, me }: { info: OverviewInfo; me: Me }) {
   const intl = useIntl();
+  // Only Admins are told about the server.
+  const health = useHealth({ enabled: me.user.role === "admin" });
   const { disk, lastCopyAt } = info;
   if (!disk) return null;
   return (
@@ -498,6 +540,17 @@ function ThisServer({ info }: { info: OverviewInfo }) {
       </p>
       <Link href="/settings/backups" className={textLinkClass}>
         <FormattedMessage id="overview.backup.link" />
+      </Link>
+      {health.data && (
+        <p className="mt-2">
+          <FormattedMessage id="overview.health" values={tally(health.data, addressState(me))} />
+        </p>
+      )}
+      <Link href="/settings/health" className={textLinkClass}>
+        <FormattedMessage
+          id="help.goTo"
+          values={{ place: <FormattedMessage id="settings.health" /> }}
+        />
       </Link>
     </Card>
   );
@@ -598,6 +651,7 @@ function OverviewScreen({ me }: { me: Me }) {
         {newPost.error && <Problem error={newPost.error} />}
       </p>
       {me.user.role === "admin" && <PicturesNotice me={me} />}
+      {me.user.role === "admin" && <FixNotice />}
       {askAddress && <AddressCheck />}
       {waiting}
       <div className={`mt-6 grid gap-5 ${hasSteps ? "xl:grid-cols-[1.6fr_1fr]" : ""}`}>
@@ -705,7 +759,7 @@ function OverviewScreen({ me }: { me: Me }) {
               </ul>
             </Card>
           )}
-          <ThisServer info={info} />
+          <ThisServer info={info} me={me} />
         </div>
       ) : (
         <Waiting query={overview} />

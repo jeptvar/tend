@@ -21,7 +21,7 @@ export function PicturesNotice({ me }: { me: Me }) {
         <FormattedMessage id={isAdmin ? "pictures.body" : "pictures.bodyAsk"} />
       </p>
       {isAdmin && (
-        <Link href="/help" className={textLinkClass}>
+        <Link href="/settings/health" className={textLinkClass}>
           <FormattedMessage id="pictures.help" />
         </Link>
       )}

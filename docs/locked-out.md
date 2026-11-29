@@ -43,7 +43,7 @@ With no codes, nobody to ask, and Tend on a host where you can't run a command:
 1. Where Tend runs, set `TEND_RECOVERY` to `1`, and start Tend again. On Railway: your service, **Variables**, **New Variable**. Railway starts it again by itself.
 2. Look at what Tend printed as it started: on Railway, the newest deployment's **Deploy Logs**. It says "TEND_RECOVERY is set", with a code.
 3. On your site, open `/recover`, type the Owner's email and that code, and choose a new password.
-4. Remove `TEND_RECOVERY` and start Tend again. Until you do, anyone who can read what Tend prints can get in, and the admin says so on every screen.
+4. Remove `TEND_RECOVERY` and start Tend again. Until you do, anyone who can read what Tend prints can get in, and Overview and [Site Health](site-health.md) say so.
 
 The code only works for the Owner, once, and only until Tend starts again: each start with `TEND_RECOVERY` set prints a new one.
 

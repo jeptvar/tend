@@ -45,7 +45,7 @@ import { openInBrowser } from "./open-browser.ts";
 import { adminDir, appVersion, defaultThemeDir, migrationsDir } from "./paths.ts";
 import { createApp } from "./server.ts";
 import { copyTheme } from "./theme-copy.ts";
-import { dataRiskWarning, findDataRisk } from "./volume.ts";
+import { dataRiskWarning, findDataFate, findDataRisk } from "./volume.ts";
 
 // What each tendcms command does. cli.ts loads this once its components are known to load.
 
@@ -338,6 +338,7 @@ export async function start(options: { open: boolean } = { open: false }): Promi
     watchTheme: true,
     platformUrl: config.platformUrl,
     dataRisk,
+    onVolume: findDataFate(config) === "kept",
     lastResortCode,
     recoverySet: config.recovery,
   });

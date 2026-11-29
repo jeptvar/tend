@@ -26,7 +26,7 @@ function pictures() {
     503,
     "pictures_unavailable",
     "Tend can't prepare pictures on this server, so that wasn't done.",
-    { fix: "Everything else works. Ask whoever looks after this server to look at Help." },
+    { fix: "Everything else works. Ask whoever looks after this server to look at Site Health." },
   );
 }
 

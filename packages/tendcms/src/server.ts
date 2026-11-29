@@ -39,6 +39,10 @@ export interface AppOptions
   uploadsDir: string;
   /** Where Tend keeps copies of the site, for Settings → Backups. */
   backupsDir?: string | undefined;
+  /** Whether the data folder is on a volume that's kept when the container is replaced. */
+  onVolume?: boolean | undefined;
+  /** Whether TEND_RECOVERY is set, which Site Health warns about until it isn't. */
+  recoverySet?: boolean | undefined;
   pageCacheBytes: number;
   watchTheme?: boolean;
   /** How long an upload can send nothing before Tend gives up on it. Tests make it short. */
@@ -377,10 +381,12 @@ export function createApp(options: AppOptions): Hono {
       backupsDir: options.backupsDir,
       uploadsDir: options.uploadsDir,
       dbPath: options.dataFolder?.dbPath,
+      dataDir: options.dataFolder?.dataDir,
       secretKey: options.secretKey,
       version: options.version,
       trustProxy: options.trustProxy,
       dataRisk: options.dataRisk,
+      onVolume: options.onVolume,
       recoverySet: options.recoverySet,
     }).app,
   );

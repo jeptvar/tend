@@ -32,6 +32,7 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Copy** | The data, kept on the server | Snapshot |
 | **Data folder** | Where the site's data is | Volume, storage, root |
 | **Where Tend runs** | The computer or host | Instance, environment |
+| **Site Health** | How the site and its server are doing, and what to fix | Diagnostics, status, system info |
 | **Update** | A newer Tend | Upgrade, migration |
 
 Some rules:
