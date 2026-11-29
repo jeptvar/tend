@@ -295,7 +295,7 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
           <li
             key={entry.id}
             data-entry-row={entry.id}
-            className="relative flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 [contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
+            className="relative flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5"
           >
             <EntryPicture
               entry={entry}

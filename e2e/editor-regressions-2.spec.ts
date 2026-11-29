@@ -896,7 +896,20 @@ test.describe("lists", () => {
     await page.goto(`${signedIn.base}/admin/posts`);
     await expect(page.getByRole("link", { name: "Post 100" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Post 000" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Show more" }).click();
+    const more = page.getByRole("button", { name: "Show more" });
+    // It stays where it comes into view. Rows out of sight were once drawn only as they came
+    // into it, in a space a guess high, so the button jumped as the last ones were drawn.
+    const placesSeen = await more.evaluate(async (button) => {
+      button.scrollIntoView({ block: "end" });
+      const tops = [button.getBoundingClientRect().top];
+      for (let frame = 0; frame < 10; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        tops.push(button.getBoundingClientRect().top);
+      }
+      return new Set(tops.map(Math.round)).size;
+    });
+    expect(placesSeen).toBe(1);
+    await more.click();
     await expect(page.getByRole("link", { name: "Post 000" })).toBeVisible();
   });
 
