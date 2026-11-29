@@ -14,6 +14,7 @@ import {
   DEVICE_COOKIE_MAX_AGE_SECONDS,
   deviceCookieIsValid,
 } from "../auth/device-cookie.ts";
+import { LastResort } from "../auth/last-resort.ts";
 import {
   hashPassword,
   MAX_PASSWORD_LENGTH,
@@ -70,6 +71,10 @@ export interface AuthOptions extends SetupCodeSource {
   platform?: Platform | undefined;
   /** Why this site could be lost with its container, if it could. See volume.ts. */
   dataRisk?: DataRiskDetails | undefined;
+  /** TEND_RECOVERY's code, made as Tend started, for the Owner alone (PLAN.md J7). */
+  lastResortCode?: string | undefined;
+  /** Whether TEND_RECOVERY is set, which the admin warns about until it isn't. */
+  recoverySet?: boolean | undefined;
   /** The data folder, which a backup is restored into. Absent in some tests. */
   dataFolder?: RestoreTarget | undefined;
   /** Whether a backup is being restored, which the admin's routes ask too. */
@@ -408,6 +413,7 @@ export function createAuthRoutes(options: AuthOptions): Hono {
       return device !== undefined && deviceCookieIsValid(secretKey, device, email, now());
     },
     requireUser,
+    lastResort: options.lastResortCode ? new LastResort(options.lastResortCode) : undefined,
     currentSessionId: (c) => {
       const token = getCookie(c, sessionCookie());
       return token ? storedSessionId(token) : undefined;
@@ -550,6 +556,7 @@ export function createAuthRoutes(options: AuthOptions): Hono {
       picturesWork: pictureError === undefined,
       // For whoever can do something about it.
       dataRisk: user.role === "admin" ? (options.dataRisk ?? null) : null,
+      recoverySet: user.role === "admin" && options.recoverySet === true,
     });
   });
 

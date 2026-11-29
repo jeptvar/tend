@@ -381,6 +381,7 @@ export function createApp(options: AppOptions): Hono {
       version: options.version,
       trustProxy: options.trustProxy,
       dataRisk: options.dataRisk,
+      recoverySet: options.recoverySet,
     }).app,
   );
 

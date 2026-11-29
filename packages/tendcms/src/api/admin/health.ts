@@ -35,6 +35,8 @@ export interface HealthRouteOptions extends AdminOptions {
   /** Absent only in tests that don't need them. */
   backupsDir?: string | undefined;
   dbPath?: string | undefined;
+  /** Whether TEND_RECOVERY is set (PLAN.md J7), which is said until it isn't. */
+  recoverySet?: boolean | undefined;
 }
 
 function sizeOf(path: string): number | null {
@@ -56,6 +58,13 @@ export function registerHealthRoutes(routing: Routing, options: HealthRouteOptio
 
   async function findings(): Promise<Finding[]> {
     const found: Finding[] = [];
+    if (options.recoverySet) {
+      found.push(
+        fix(
+          "TEND_RECOVERY is set, so anyone who can read Tend's log can get into the Owner's account. Once the Owner is back in, remove it where Tend runs, then start Tend again.",
+        ),
+      );
+    }
     if (dataRisk) {
       found.push(fix([dataRiskReason(dataRisk), ...dataRiskSteps(dataRisk, false)].join(" ")));
     }

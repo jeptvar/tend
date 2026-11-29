@@ -3,6 +3,7 @@ import type { Context, Hono } from "hono";
 import { z } from "zod";
 import { clientIp, rateLimitKey } from "../auth/client-ip.ts";
 import { deviceOf, publicSessionId } from "../auth/devices.ts";
+import type { LastResort } from "../auth/last-resort.ts";
 import { hashPassword, MAX_PASSWORD_LENGTH, passwordProblem } from "../auth/passwords.ts";
 import { can } from "../auth/policy.ts";
 import { TokenBuckets } from "../auth/ratelimit.ts";
@@ -48,6 +49,8 @@ export interface AccountRouteOptions {
   /** Whether this device has signed in to this account before. */
   isKnownDevice: (c: Context, email: string) => boolean;
   requireUser: (c: Context) => Promise<User>;
+  /** TEND_RECOVERY's code, while it hasn't been used, if TEND_RECOVERY is set. */
+  lastResort?: LastResort | undefined;
   /** The stored ID of the session this request came with, if it came with one. */
   currentSessionId: (c: Context) => string | undefined;
   /** Checks a signed-in person's own password, limited like signing in. Throws if wrong. */
@@ -288,14 +291,21 @@ export function registerAccountRoutes(app: Hono, options: AccountRouteOptions): 
     // Worked out either way, so an email with no account takes as long as one with.
     recoveryCodeId(secretKey, code);
     const person = await findUserByEmail(orm, account);
+    // The last resort (PLAN.md J7): TEND_RECOVERY's code, for the Owner alone, and only once.
+    const lastResort = person?.isOwner === 1 && options.lastResort?.take(code) === true;
     const found =
-      person && person.disabledAt === null
+      !lastResort && person && person.disabledAt === null
         ? findRecoveryCode(orm, secretKey, { userId: person.id, code, now: now() })
         : undefined;
-    if (!person || !found) throw recoverFailed();
+    if (!person || (!found && !lastResort)) throw recoverFailed();
+    if (lastResort) {
+      console.warn(
+        "TEND_RECOVERY's code was used to get into the Owner's account. Remove TEND_RECOVERY now.",
+      );
+    }
     const { token } = orm.transaction(
       (tx) => {
-        if (!useToken(tx, found.id, now())) throw recoverFailed();
+        if (found && !useToken(tx, found.id, now())) throw recoverFailed();
         return createResetLink(tx, {
           userId: person.id,
           createdBy: person.id,

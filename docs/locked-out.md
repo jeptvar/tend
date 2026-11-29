@@ -38,4 +38,13 @@ After several wrong passwords, Tend makes a device it doesn't know wait, from a 
 
 ## The Owner, with nothing left
 
-With no codes, nobody to ask, and Tend on a host where you can't run a command, restore a backup into a new Tend where you can, such as your computer: the accounts come with it. Run `tendcms reset-password` there, download a new backup, and [move it back](move-your-site.md).
+With no codes, nobody to ask, and Tend on a host where you can't run a command:
+
+1. Where Tend runs, set `TEND_RECOVERY` to `1`, and start Tend again. On Railway: your service, **Variables**, **New Variable**. Railway starts it again by itself.
+2. Look at what Tend printed as it started: on Railway, the newest deployment's **Deploy Logs**. It says "TEND_RECOVERY is set", with a code.
+3. On your site, open `/recover`, type the Owner's email and that code, and choose a new password.
+4. Remove `TEND_RECOVERY` and start Tend again. Until you do, anyone who can read what Tend prints can get in, and the admin says so on every screen.
+
+The code only works for the Owner, once, and only until Tend starts again: each start with `TEND_RECOVERY` set prints a new one.
+
+Or restore a backup into a new Tend where you can run a command, such as your computer: the accounts come with it. Run `tendcms reset-password` there, download a new backup, and [move it back](move-your-site.md).

@@ -449,6 +449,26 @@ function DataRiskNotice({
   );
 }
 
+/**
+ * Says, on every screen, that TEND_RECOVERY is still set (PLAN.md J7): while it is, anyone who
+ * can read Tend's log can get into the Owner's account.
+ */
+function RecoveryNotice() {
+  return (
+    <section
+      aria-labelledby="recovery-set"
+      className="mt-6 rounded-2xl border-2 border-danger bg-danger-soft p-5 [overflow-wrap:anywhere] print:hidden"
+    >
+      <h2 id="recovery-set" className="text-lg font-semibold text-danger">
+        <FormattedMessage id="recoverySet.heading" />
+      </h2>
+      <p className="mt-1">
+        <FormattedMessage id="recoverySet.body" />
+      </p>
+    </section>
+  );
+}
+
 /** How much of the window a screen wants: forms are read, lists and pictures are looked over. */
 const WIDTHS = {
   form: "max-w-200",
@@ -553,6 +573,7 @@ export function AdminLayout({
                 {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
               </div>
               <div className={writing ? "mx-auto max-w-4xl px-4 *:last:mb-6" : "contents"}>
+                {me.recoverySet && <RecoveryNotice />}
                 {me.dataRisk && <DataRiskNotice risk={me.dataRisk} isOwner={me.user.isOwner} />}
                 {heldDrafts.length > 0 && (
                   <ul className="mt-6 grid gap-2">

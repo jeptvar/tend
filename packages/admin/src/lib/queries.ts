@@ -33,6 +33,8 @@ export interface Me {
     path: string;
     platform: "railway" | "render" | "fly" | "docker" | "local";
   } | null;
+  /** For Admins: whether TEND_RECOVERY is set, which lets anyone who can read Tend's log in. */
+  recoverySet: boolean;
 }
 
 export type EntryType = "post" | "page";

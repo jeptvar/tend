@@ -381,6 +381,46 @@ describe("setting up through the real server", () => {
       await cli.stop();
     }
   });
+
+  // The last resort (PLAN.md J7): the Owner with nothing left, on a host with no terminal.
+  test("TEND_RECOVERY prints a code that gets the Owner back in, once", async () => {
+    const dataDir = tempDir();
+    const { cli } = await setUpSite(dataDir);
+    await cli.stop();
+    const again = runCli(["start"], { TEND_DATA_DIR: dataDir, PORT: "0", TEND_RECOVERY: "1" });
+    try {
+      const url = await waitForRunning(again);
+      // Said on stderr, which can come after what's on stdout.
+      await vi.waitFor(() => expect(again.output()).toContain("this code:"));
+      const said = again.output();
+      expect(said).toContain(`${url.origin}/recover`);
+      const code = said.match(/this code: (\S+)/)?.[1];
+      expect(code).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+      const recover = () =>
+        fetch(new URL("/api/auth/recover", url), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: "tom@example.com", code }),
+        });
+      const first = await recover();
+      expect(first.status).toBe(200);
+      expect(((await first.json()) as { token: string }).token).toMatch(/\S{20,}/);
+      expect((await recover()).status).toBe(401);
+    } finally {
+      await again.stop();
+    }
+  });
+
+  test("TEND_RECOVERY on a site nobody has set up says there's no Owner yet", async () => {
+    const cli = runCli(["start"], { TEND_DATA_DIR: tempDir(), PORT: "0", TEND_RECOVERY: "1" });
+    try {
+      await waitForRunning(cli);
+      await vi.waitFor(() => expect(cli.output()).toContain("there's no Owner to get back in"));
+      expect(cli.output()).not.toContain("this code:");
+    } finally {
+      await cli.stop();
+    }
+  });
 });
 
 describe("what Tend prints when it starts", () => {

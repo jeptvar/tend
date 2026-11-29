@@ -1,6 +1,7 @@
 import { createWriteStream, existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { constants } from "node:os";
 import { join, resolve } from "node:path";
+import { newLastResortCode } from "./auth/last-resort.ts";
 import { generatePassword, hashPassword } from "./auth/passwords.ts";
 import { displaySetupCode } from "./auth/setup-code.ts";
 import { backupFileName } from "./backups/format.ts";
@@ -312,6 +313,10 @@ export async function start(options: { open: boolean } = { open: false }): Promi
   }
   const secretKey = readSecretKey(config);
   const dataRisk = findDataRisk(config);
+  // The last resort (PLAN.md J7): a code for the Owner's account, printed below, where only
+  // whoever runs the site can read it. A site with no Owner yet has setup instead.
+  const lastResortCode =
+    config.recovery && (await ownerExists(orm)) ? newLastResortCode() : undefined;
   const app = createApp({
     version: appVersion,
     adminDir,
@@ -333,6 +338,8 @@ export async function start(options: { open: boolean } = { open: false }): Promi
     watchTheme: true,
     platformUrl: config.platformUrl,
     dataRisk,
+    lastResortCode,
+    recoverySet: config.recovery,
   });
   // The Trash and automatic history only keep things for so long. Not being able to tidy
   // up is no reason to stop serving the site.
@@ -463,4 +470,18 @@ export async function start(options: { open: boolean } = { open: false }): Promi
     if (dataRisk) console.warn(dataRiskWarning(dataRisk, { needsSetup }));
   }
   if (pictureError) console.warn(`${componentError(PICTURES, pictureError).message}\n`);
+  if (lastResortCode) {
+    const where =
+      config.platform === "local"
+        ? `${config.publicUrl ?? localUrl(config.hosts, port)}/recover`
+        : "/recover on your site";
+    console.warn(
+      `TEND_RECOVERY is set. To get back into the Owner's account, open ${where}, then type the Owner's email and this code: ${lastResortCode}\n` +
+        "It works once, until Tend starts again. Then remove TEND_RECOVERY and start Tend again: while it's set, anyone who can read this can get in.\n",
+    );
+  } else if (config.recovery) {
+    console.warn(
+      "TEND_RECOVERY is set, but nobody has set this site up yet, so there's no Owner to get back in. Remove it, and use setup instead.\n",
+    );
+  }
 }

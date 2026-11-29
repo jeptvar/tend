@@ -270,6 +270,14 @@ export async function pretendDataIsAtRisk(
   });
 }
 
+/** As the admin is told while TEND_RECOVERY is set (PLAN.md J7). */
+export async function pretendRecoveryIsSet(page: Page): Promise<void> {
+  await page.route("**/api/auth/me", async (route) => {
+    const reply = await route.fetch();
+    await route.fulfill({ response: reply, json: { ...(await reply.json()), recoverySet: true } });
+  });
+}
+
 /**
  * Whether Tab moves to links in this browser. Safari's skips them until "Press Tab to
  * highlight each item" is turned on, and WebKit's does on Windows, where Alt+Tab is just Tab.

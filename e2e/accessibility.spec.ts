@@ -12,6 +12,7 @@ import {
   passwordTypedLongAgo,
   photo,
   pretendDataIsAtRisk,
+  pretendRecoveryIsSet,
   type Site,
   test,
   upload,
@@ -383,6 +384,14 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.getByRole("region", { name: "Your site could be lost" })).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expectNoViolations(page, "at risk");
+    });
+
+    test("TEND_RECOVERY's warning has no accessibility violations", async ({ page, signedIn }) => {
+      await pretendRecoveryIsSet(page);
+      await page.goto(`${signedIn.base}/admin/`);
+      await expect(page.getByRole("region", { name: "TEND_RECOVERY is still set" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectNoViolations(page, "TEND_RECOVERY set");
     });
 
     test("the editor has no accessibility violations, whatever's open", async ({

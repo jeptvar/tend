@@ -135,6 +135,8 @@
   "risk.fix.docker": "Start Tend with a volume that has a name, for example: --volume tend-data:{path}",
   "risk.fix.other": "Attach a disk mounted at {path}, and start the site again.",
   "risk.restore": "A new volume starts empty, so choose Start from a backup to put your site back.",
+  "recoverySet.heading": "TEND_RECOVERY is still set",
+  "recoverySet.body": "While it is, anyone who can read Tend's log can get into the Owner's account. Once the Owner is back in, remove it where Tend runs, then start Tend again.",
   "held.notice": "Your changes to \"{title}\" haven't reached your site's server yet. They're kept on this device.",
   "held.open": "Open them",
   "overview.pageTitle": "Overview · Tend",
