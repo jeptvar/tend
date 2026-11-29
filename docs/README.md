@@ -15,7 +15,7 @@ Tend is an easy, fast CMS for a small website that you own. These pages say how 
 
 - [Write and publish](writing.md): posts, pages, photos, the Trash and earlier versions.
 - [How your site looks](your-site.md): design, the site menu, business details, and who can see it.
-- [People](people.md): letting others in, and what each of them can do.
+- [People](people.md): letting others in, what each of them can do, and where you're signed in.
 - [Locked out](locked-out.md)
 - [Back up and restore](backups.md)
 - [Visitor stats](visitor-stats.md): counting visitors without cookies.

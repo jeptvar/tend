@@ -34,6 +34,7 @@ import {
   createSessionIfPasswordUnchanged,
   deleteSession,
   deleteUserSessions,
+  storedSessionId,
 } from "../db/repo/sessions.ts";
 import { getSetting } from "../db/repo/settings.ts";
 import { replaceRecoveryKit } from "../db/repo/tokens.ts";
@@ -394,6 +395,10 @@ export function createAuthRoutes(options: AuthOptions): Hono {
       return device !== undefined && deviceCookieIsValid(secretKey, device, email, now());
     },
     requireUser,
+    currentSessionId: (c) => {
+      const token = getCookie(c, sessionCookie());
+      return token ? storedSessionId(token) : undefined;
+    },
     confirmPassword,
     publicUser,
   });

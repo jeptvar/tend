@@ -38,3 +38,7 @@ Beside their name, choose **Make a new-password link** and send it to them. It w
 ## Hand the site over
 
 Beside the person who'll have it, who has to be an Admin, choose **Make them the Owner**, and type your password. You stay as an Admin. Only they can hand it back.
+
+## Where you're signed in
+
+**Account** lists each device you're signed in on, this one first, with when each was last used and when you signed in there. If you signed in on a computer that isn't yours, choose **Sign out** beside it. **Sign out everywhere** signs out all of them, this one included.

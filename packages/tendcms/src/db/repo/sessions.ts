@@ -9,9 +9,12 @@ export const ABSOLUTE_MS = 60 * 24 * 60 * 60 * 1000;
 // Extending on every request would mean a database write per request.
 const EXTEND_AFTER_MS = 60 * 60 * 1000;
 
-function tokenId(token: string): string {
+/** The ID a session is stored under: the hash of its token, which only its cookie holds. */
+export function storedSessionId(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
+
+const tokenId = storedSessionId;
 
 /**
  * Starts a session, but only if the password is still the one just checked. Checking

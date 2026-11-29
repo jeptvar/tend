@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { FormattedDate, FormattedMessage, useIntl } from "react-intl";
+import { FormattedDate, FormattedMessage, type IntlShape, useIntl } from "react-intl";
 import { useLocation } from "wouter";
 import { AdminLayout, SignedIn } from "../components/AdminLayout.tsx";
 import { primaryButtonClass, secondaryButtonClass } from "../components/AuthLayout.tsx";
@@ -274,14 +274,112 @@ function PasswordForm() {
   );
 }
 
+/** One of the places someone is signed in (PLAN.md §12, Your sessions). */
+interface SignedInPlace {
+  id: string;
+  browser: string | null;
+  system: string | null;
+  signedInAt: number;
+  lastUsedAt: number;
+  /** The one this is open in. */
+  current: boolean;
+}
+
+const SIGNED_IN_KEY = ["signed-in"];
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** "Chrome on Windows", as far as the browser said. */
+function deviceName(intl: IntlShape, place: Pick<SignedInPlace, "browser" | "system">): string {
+  return intl.formatMessage(
+    { id: "account.device" },
+    { browser: place.browser ?? "none", system: place.system ?? "none" },
+  );
+}
+
+/** How long ago, roughly: a session only notes its use once an hour. */
+function sinceText(intl: IntlShape, at: number): string {
+  const age = Date.now() - at;
+  if (age < HOUR_MS) return intl.formatMessage({ id: "account.lastHour" });
+  if (age < DAY_MS) return intl.formatRelativeTime(-Math.floor(age / HOUR_MS), "hour");
+  return intl.formatRelativeTime(-Math.floor(age / DAY_MS), "day");
+}
+
 function DevicesSection() {
+  const intl = useIntl();
+  const queryClient = useQueryClient();
   const signOut = useSignOut(true);
+  const places = useQuery({
+    queryKey: SIGNED_IN_KEY,
+    queryFn: () => api<{ sessions: SignedInPlace[] }>("/auth/sessions"),
+  });
+  const signOutThere = useMutation({
+    mutationFn: (place: SignedInPlace) =>
+      api(`/auth/sessions/${encodeURIComponent(place.id)}`, { method: "DELETE" }),
+    onSuccess: (_, place) => {
+      queryClient.setQueryData<{ sessions: SignedInPlace[] }>(
+        SIGNED_IN_KEY,
+        (data) => data && { sessions: data.sessions.filter((each) => each.id !== place.id) },
+      );
+      showToast({
+        message: intl.formatMessage(
+          { id: "account.signedOutThere" },
+          { device: deviceName(intl, place) },
+        ),
+      });
+    },
+    // Signed out already, perhaps from that device: the list catches up either way.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: SIGNED_IN_KEY }),
+  });
   return (
     <Section heading="account.devices">
+      {places.data && (
+        <ul className="divide-y divide-line rounded-2xl border border-line">
+          {places.data.sessions.map((place) => (
+            <li
+              key={place.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3"
+            >
+              <div className="min-w-0">
+                <p className="font-semibold [overflow-wrap:anywhere]">{deviceName(intl, place)}</p>
+                <p className="text-sm text-muted">
+                  {place.current ? (
+                    <FormattedMessage id="account.thisDevice" />
+                  ) : (
+                    <FormattedMessage
+                      id="account.lastUsed"
+                      values={{ when: sinceText(intl, place.lastUsedAt) }}
+                    />
+                  )}
+                  {" · "}
+                  <FormattedMessage
+                    id="account.signedInOn"
+                    values={{ date: intl.formatDate(place.signedInAt, { dateStyle: "medium" }) }}
+                  />
+                </p>
+              </div>
+              {!place.current && (
+                <button
+                  type="button"
+                  disabled={signOutThere.isPending}
+                  aria-label={intl.formatMessage(
+                    { id: "account.signOutDevice" },
+                    { device: deviceName(intl, place) },
+                  )}
+                  onClick={() => signOutThere.mutate(place)}
+                  className={secondaryButtonClass}
+                >
+                  <FormattedMessage id="account.signOutHere" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <p>
         <FormattedMessage id="account.devicesAbout" />
       </p>
-      <FormProblem error={signOut.error} fields={[]} />
+      <FormProblem error={signOut.error ?? signOutThere.error ?? places.error} fields={[]} />
       <div>
         <button
           type="button"
