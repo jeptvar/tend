@@ -15,6 +15,7 @@ const MAY_ASK_FIRST = [
 /** Every dialog in the admin, in the order it's written, and the question, if it's one. */
 const DIALOGS: Record<string, { is: string; asks?: string }[]> = {
   "components/AdminLayout.tsx": [{ is: "the menu on phones" }],
+  "components/HowToUpdate.tsx": [{ is: "how to update, where Tend runs" }],
   "components/MediaPicker.tsx": [{ is: "choosing a picture or file" }],
   "components/PasswordAgain.tsx": [{ is: "your password again, before what only you should do" }],
   "editor/AltDialog.tsx": [{ is: "describing a picture" }],

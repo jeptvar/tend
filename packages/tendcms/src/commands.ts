@@ -25,7 +25,13 @@ import { rerenderPublished } from "./content/rerender.ts";
 import { createOrm, openDatabase, type SqliteDatabase } from "./db/client.ts";
 import { damagedDatabase, isDamage } from "./db/damage.ts";
 import { acquireLock, type Lock, LockError } from "./db/lock.ts";
-import { MigrationError, migrate, SNAPSHOT_TMP_PREFIX, schemaIsCurrent } from "./db/migrate.ts";
+import {
+  GO_BACK,
+  MigrationError,
+  migrate,
+  SNAPSHOT_TMP_PREFIX,
+  schemaIsCurrent,
+} from "./db/migrate.ts";
 import { removeEndedSessions } from "./db/repo/sessions.ts";
 import { getSetting } from "./db/repo/settings.ts";
 import { removeOldTokens } from "./db/repo/tokens.ts";
@@ -45,6 +51,7 @@ import { openInBrowser } from "./open-browser.ts";
 import { adminDir, appVersion, defaultThemeDir, migrationsDir } from "./paths.ts";
 import { createApp } from "./server.ts";
 import { copyTheme } from "./theme-copy.ts";
+import { isRelease, lookForUpdates, lookIsDue, updateFor } from "./updates.ts";
 import { dataRiskWarning, findDataFate, findDataRisk } from "./volume.ts";
 
 // What each tendcms command does. cli.ts loads this once its components are known to load.
@@ -252,7 +259,8 @@ function closeDatabase(db: SqliteDatabase): void {
   }
 }
 
-// How often Tend looks at whether a daily copy is due, and whether the disk is nearly full.
+// How often Tend looks at whether a daily copy is due, whether the disk is nearly full, and
+// whether it's been a week since it looked for updates.
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 
 export async function start(options: { open: boolean } = { open: false }): Promise<void> {
@@ -293,7 +301,7 @@ export async function start(options: { open: boolean } = { open: false }): Promi
     if (error instanceof MigrationError) throw error;
     if (isDamage(error)) throw damagedDatabase((error as Error).message);
     throw new MigrationError(
-      `The database update stopped. Nothing in your site changed. (${(error as Error).message})`,
+      `The database update stopped. Nothing in your site changed. (${(error as Error).message}) ${GO_BACK}`,
       { cause: error },
     );
   }
@@ -331,6 +339,7 @@ export async function start(options: { open: boolean } = { open: false }): Promi
     themeFolders: config.themeFolders,
     showThemeMistakes: config.platform === "local" && !config.isPublic,
     platform: config.platform,
+    updateCheck: config.updateCheck,
     uploadsDir: config.uploadsDir,
     backupsDir: config.backupsDir,
     dataFolder: config,
@@ -426,11 +435,43 @@ export async function start(options: { open: boolean } = { open: false }): Promi
       console.error(`Couldn't make room on the disk: ${(error as Error).message}`);
     }
   };
+  // Once a week, whether there's a newer Tend (PLAN.md J9), for Site Health and Overview to
+  // say. Not for a build of Tend's own source, which has nothing to update to, and only once
+  // the site is set up, so nothing is asked of anyone before its Owner can read why.
+  let looking = false;
+  const lookForUpdatesIfDue = async () => {
+    if (looking || !config.updateCheck || !isRelease(appVersion)) return;
+    looking = true;
+    try {
+      if (!(await getSetting(orm, "site"))) return;
+      const before = await getSetting(orm, "updates");
+      if (!lookIsDue(before, Date.now())) return;
+      const found = await lookForUpdates(orm, Date.now());
+      if (found.failed) {
+        console.log(`Couldn't look for updates (${found.failed}). Tend looks again in a week.`);
+        return;
+      }
+      // Said once for each version, for whoever reads what Tend prints.
+      const update = updateFor(appVersion, found.releases);
+      if (update && update.version !== updateFor(appVersion, before?.releases ?? [])?.version) {
+        const security = update.security ? ", with security fixes" : "";
+        console.log(
+          `Tend ${update.version} is ready${security}. How to update: https://tendcms.dev/docs/updates`,
+        );
+      }
+    } catch (error) {
+      console.error(`Couldn't look for updates: ${(error as Error).message}`);
+    } finally {
+      looking = false;
+    }
+  };
   makeRoom();
   void snapshotIfDue();
+  void lookForUpdatesIfDue();
   setInterval(() => {
     makeRoom();
     void snapshotIfDue();
+    void lookForUpdatesIfDue();
   }, CHECK_EVERY_MS).unref();
 
   const ports = portsToTry(config);

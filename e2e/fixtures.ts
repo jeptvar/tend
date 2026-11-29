@@ -54,6 +54,8 @@ function startServer(dataDir: string, port = "0"): Promise<{ child: ChildProcess
       PORT: port,
       TEND_DATA_DIR: join(dataDir, "data"),
       TEND_ADMIN_DEV_URL: "",
+      // Never tendcms.dev: a test that wants an update says so by answering for the server.
+      TEND_UPDATE_CHECK: "0",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -286,6 +288,37 @@ export async function pretendRecoveryIsSet(page: Page): Promise<void> {
     const health = await reply.json();
     const findings = [{ kind: "FIX", topic: "signin", text: RECOVERY_SET }, ...health.findings];
     await route.fulfill({ response: reply, json: { ...health, findings } });
+  });
+}
+
+/**
+ * Answers Site Health as a Tend 0.1.0 that has found 0.1.1 (PLAN.md J9), as the server would
+ * say it. Tests never ask tendcms.dev: TEND_UPDATE_CHECK is 0 for every Tend they start.
+ */
+export async function pretendUpdateIsReady(
+  page: Page,
+  { security, platform }: { security: boolean; platform: string },
+): Promise<void> {
+  await page.route("**/api/admin/health", async (route) => {
+    const reply = await route.fetch();
+    const health = await reply.json();
+    const found = security
+      ? { kind: "FIX", text: "Tend 0.1.1 is ready, with security fixes. Update soon." }
+      : { kind: "LOOK", text: "Tend 0.1.1 is ready." };
+    const findings = [
+      { ...found, topic: "version" },
+      ...health.findings.filter(({ text }: { text: string }) => !text.includes("look for updates")),
+    ];
+    await route.fulfill({
+      response: reply,
+      json: {
+        ...health,
+        version: "0.1.0",
+        platform,
+        update: { version: "0.1.1", date: "2027-01-05", security },
+        findings,
+      },
+    });
   });
 }
 

@@ -43,6 +43,8 @@ export interface AppOptions
   onVolume?: boolean | undefined;
   /** Whether TEND_RECOVERY is set, which Site Health warns about until it isn't. */
   recoverySet?: boolean | undefined;
+  /** TEND_UPDATE_CHECK: whether Tend looks for updates, which Site Health says. */
+  updateCheck?: boolean | undefined;
   pageCacheBytes: number;
   watchTheme?: boolean;
   /** How long an upload can send nothing before Tend gives up on it. Tests make it short. */
@@ -388,6 +390,7 @@ export function createApp(options: AppOptions): Hono {
       dataRisk: options.dataRisk,
       onVolume: options.onVolume,
       recoverySet: options.recoverySet,
+      updateCheck: options.updateCheck,
     }).app,
   );
 

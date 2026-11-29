@@ -29,9 +29,11 @@ Two cookies are set when someone signs in: one that keeps them signed in, and on
 
 Passwords are hashed with Argon2id. Recovery codes and links are only ever stored as hashes, so a copy of the database doesn't give them away.
 
-## Nothing is sent to anyone
+## What's sent to anyone
 
-Tend has no telemetry and doesn't check for updates in this version. The admin asks nothing of any other server. This is tested on every change: the admin and the site are used with every other address blocked.
+Tend has no telemetry. Once a week, it asks tendcms.dev for the list of its versions, so that it can say when there's an update: the same file for everyone, with nothing about your site in the request. Whoever hosts tendcms.dev sees your server's IP address, as with any request. `TEND_UPDATE_CHECK=0` turns it off: see [Update Tend](updates.md#how-tend-hears-of-updates).
+
+The admin asks nothing of any other server. This is tested on every change: the admin and the site are used with every other address blocked.
 
 ## Backups
 

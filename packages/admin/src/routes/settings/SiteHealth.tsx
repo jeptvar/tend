@@ -3,6 +3,7 @@ import { FormattedMessage, type IntlShape, useIntl } from "react-intl";
 import { Link } from "wouter";
 import { useConfirmAddress } from "../../components/AddressChoice.tsx";
 import { secondaryButtonClass, textLinkClass } from "../../components/AuthLayout.tsx";
+import { HowToUpdate } from "../../components/HowToUpdate.tsx";
 import { Icon, type IconName } from "../../components/icons.tsx";
 import { OutLink } from "../../components/OutLink.tsx";
 import { Problem } from "../../components/Problem.tsx";
@@ -320,6 +321,17 @@ export function SiteHealthSection({ me }: { me: Me }) {
                     values={{ version: info.version, node: info.node }}
                   />
                 </p>
+              }
+              after={
+                info.update && (
+                  <div>
+                    <HowToUpdate
+                      update={info.update}
+                      current={info.version}
+                      platform={info.platform}
+                    />
+                  </div>
+                )
               }
             />
           );

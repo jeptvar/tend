@@ -20,6 +20,7 @@ import {
 } from "../../doctor.ts";
 import { pictureError } from "../../media/process.ts";
 import type { Themes } from "../../site/themes.ts";
+import { FAILING_TOO_LONG_MS, isRelease, type Update, updateFor } from "../../updates.ts";
 import { type DataRiskDetails, dataRiskReason, dataRiskSteps } from "../../volume.ts";
 import type { AdminOptions, Routing } from "./routing.ts";
 
@@ -63,7 +64,12 @@ export interface HealthRouteOptions extends AdminOptions {
   dataDir?: string | undefined;
   /** Whether TEND_RECOVERY is set (PLAN.md J7), which is said until it isn't. */
   recoverySet?: boolean | undefined;
+  /** TEND_UPDATE_CHECK. Tests that don't say are as a site that hasn't turned it off. */
+  updateCheck?: boolean | undefined;
 }
+
+/** Where to hear of new versions without the update check. */
+const RELEASES_PAGE = "https://github.com/tendcms/tend/releases";
 
 function sizeOf(path: string): number | null {
   try {
@@ -167,7 +173,57 @@ export function registerHealthRoutes(routing: Routing, options: HealthRouteOptio
     return found;
   }
 
-  async function findings(): Promise<HealthFinding[]> {
+  /** Whether there's a newer Tend, as it found when it last looked (PLAN.md J9). */
+  async function updateFindings(): Promise<{ findings: Finding[]; update: Update | null }> {
+    const { version } = options;
+    if (!isRelease(version)) {
+      return {
+        findings: [ok("This Tend was built from its source code, so it doesn't look for updates.")],
+        update: null,
+      };
+    }
+    if (options.updateCheck === false) {
+      return {
+        findings: [
+          ok(
+            `Tend doesn't look for updates, because TEND_UPDATE_CHECK is set to turn it off. New versions are at ${RELEASES_PAGE}.`,
+          ),
+        ],
+        update: null,
+      };
+    }
+    const found = await getSetting(orm, "updates");
+    if (!found) {
+      return {
+        findings: [ok("Tend looks for updates once a week, and hasn't looked yet.")],
+        update: null,
+      };
+    }
+    const update = updateFor(version, found.releases) ?? null;
+    const findings: Finding[] = [];
+    if (update?.security) {
+      findings.push(fix(`Tend ${update.version} is ready, with security fixes. Update soon.`));
+    } else if (update) {
+      findings.push(look(`Tend ${update.version} is ready.`));
+    }
+    const day = formatDay(found.checked_at);
+    if (found.failed === undefined) {
+      if (!update) findings.push(ok(`No update is ready. Tend last looked on ${day}.`));
+    } else if (now() - (found.failing_since ?? found.checked_at) > FAILING_TOO_LONG_MS) {
+      findings.push(
+        look(
+          `Tend hasn't been able to look for updates since ${formatDay(found.failing_since ?? found.checked_at)}: ${found.failed}. New versions are at ${RELEASES_PAGE}.`,
+        ),
+      );
+    } else {
+      findings.push(
+        ok(`Tend couldn't look for updates on ${day} (${found.failed}). It looks again in a week.`),
+      );
+    }
+    return { findings, update };
+  }
+
+  async function findings(updates: Finding[]): Promise<HealthFinding[]> {
     const found: HealthFinding[] = [];
     if (options.recoverySet) {
       found.push(
@@ -191,6 +247,7 @@ export function registerHealthRoutes(routing: Routing, options: HealthRouteOptio
     }
     found.push(
       ...about("theme", ...(await themeFindings())),
+      ...about("version", ...updates),
       ...about("version", nodeFinding(process.versions.node, now(), platform)),
       ...about("address", ...addressFindingsHere()),
     );
@@ -199,7 +256,10 @@ export function registerHealthRoutes(routing: Routing, options: HealthRouteOptio
 
   route("get", "/health", "settings:manage", async (c) => {
     const { dbPath } = options;
+    const updates = await updateFindings();
     return c.json({
+      // For the admin's steps to it, which depend on where Tend runs.
+      update: updates.update,
       version: options.version ?? "unknown",
       node: process.versions.node,
       platform,
@@ -207,7 +267,7 @@ export function registerHealthRoutes(routing: Routing, options: HealthRouteOptio
       runningForSeconds: Math.floor(process.uptime()),
       memoryBytes: process.memoryUsage.rss(),
       databaseBytes: dbPath ? sizeOf(dbPath) : null,
-      findings: (await findings()).map(({ kind, topic, text }) => ({
+      findings: (await findings(updates.findings)).map(({ kind, topic, text }) => ({
         kind,
         topic,
         text: withoutHome(text, homedir()),

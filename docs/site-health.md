@@ -19,7 +19,7 @@ Each thing it says starts with one of three:
 - **Backups:** when Tend last saved a copy of your site's data, which it does each day, and when someone last downloaded a backup. A copy on the server goes with the server, so download a backup each month and keep it somewhere else. See [Back up and restore](backups.md).
 - **Theme:** a theme that isn't there any more, or has a mistake in it.
 - **Site address:** the address that links to your pages, your sitemap and previews on social media use, and whether it starts with https, so that passwords can't be read on their way. If you opened the admin at another address, such as your own domain once it's connected, it says so, and **Use** makes that one your site's address.
-- **Version:** which Tend this is, and until when the Node.js it runs on gets security fixes.
+- **Version:** which Tend this is, whether there's an update, and until when the Node.js it runs on gets security fixes. An update with security fixes is something to fix. **How to update** has the steps for where your site runs. See [Update Tend](updates.md).
 
 ## Asking about a problem
 

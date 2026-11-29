@@ -38,6 +38,13 @@ async function said(client: Awaited<ReturnType<typeof setUp>>, topic: string): P
     .map((finding: Finding) => `${finding.kind} ${finding.text}`);
 }
 
+/** What Tend found the last time it looked for updates. */
+function looked(made: Awaited<ReturnType<typeof makeApp>>, found: object): void {
+  made.db
+    .prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('updates', ?, 0)")
+    .run(JSON.stringify(found));
+}
+
 function downloaded(made: Awaited<ReturnType<typeof makeApp>>, at: number): void {
   made.db
     .prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('backups', ?, 0)")
@@ -161,6 +168,88 @@ describe("how Tend is doing", () => {
     ]);
     // An address nobody else can reach says nothing either way.
     expect(await said(await setUp(await makeApp()), "address")).toEqual([]);
+  });
+
+  test("says when there's an update, and whether it has security fixes", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made);
+    const node = expect.stringMatching(/^(OK|LOOK) Node\.js /);
+    expect(await said(owner, "version")).toEqual([
+      "OK Tend looks for updates once a week, and hasn't looked yet.",
+      node,
+    ]);
+    expect((await healthOf(owner)).update).toBeNull();
+
+    const at = made.clock.time;
+    // This is 1.2.3. A new major version takes more than redeploying, so it isn't offered.
+    looked(made, {
+      checked_at: at,
+      releases: [
+        { version: "2.0.0", date: null, security: true },
+        { version: "1.3.0", date: "2027-02-01", security: false },
+        { version: "1.2.4", date: "2027-01-05", security: true },
+      ],
+    });
+    expect((await healthOf(owner)).update).toEqual({
+      version: "1.3.0",
+      date: "2027-02-01",
+      security: true,
+    });
+    expect(await said(owner, "version")).toEqual([
+      "FIX Tend 1.3.0 is ready, with security fixes. Update soon.",
+      node,
+    ]);
+
+    looked(made, { checked_at: at, releases: [{ version: "1.3.0", date: null, security: false }] });
+    expect(await said(owner, "version")).toEqual(["LOOK Tend 1.3.0 is ready.", node]);
+
+    looked(made, { checked_at: at, releases: [{ version: "1.2.3", date: null, security: false }] });
+    const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(at);
+    expect(await said(owner, "version")).toEqual([
+      `OK No update is ready. Tend last looked on ${day}.`,
+      node,
+    ]);
+  });
+
+  test("says when it hasn't been able to look for a month", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made);
+    const at = made.clock.time;
+    const failed = "tendcms.dev answered 503";
+    looked(made, { checked_at: at, failed, failing_since: at - 20 * DAY, releases: [] });
+    expect(await said(owner, "version")).toContainEqual(
+      expect.stringMatching(
+        /^OK Tend couldn't look for updates on .+ \(tendcms\.dev answered 503\)\. It looks again in a week\.$/,
+      ),
+    );
+    looked(made, { checked_at: at, failed, failing_since: at - 31 * DAY, releases: [] });
+    expect(await problems(owner)).toContainEqual(
+      expect.stringMatching(
+        /^LOOK Tend hasn't been able to look for updates since .+: tendcms\.dev answered 503\. New versions are at https:\/\/github\.com\/tendcms\/tend\/releases\.$/,
+      ),
+    );
+    // What it found before it couldn't look is still true.
+    looked(made, {
+      checked_at: at,
+      failed,
+      failing_since: at,
+      releases: [{ version: "1.2.4", date: null, security: false }],
+    });
+    expect(await said(owner, "version")).toContainEqual("LOOK Tend 1.2.4 is ready.");
+  });
+
+  test("says when it doesn't look for updates, and why", async () => {
+    const off = await makeApp({ updateCheck: false });
+    const owner = await setUp(off);
+    looked(off, { checked_at: off.clock.time, releases: [{ version: "9.9.9", security: true }] });
+    expect(await said(owner, "version")).toContainEqual(
+      "OK Tend doesn't look for updates, because TEND_UPDATE_CHECK is set to turn it off. New versions are at https://github.com/tendcms/tend/releases.",
+    );
+    expect((await healthOf(owner)).update).toBeNull();
+    const source = await makeApp({ version: "0.0.0" });
+    expect(await said(await setUp(source), "version")).toContainEqual(
+      "OK This Tend was built from its source code, so it doesn't look for updates.",
+    );
   });
 
   test("names nobody, and nobody's folder", async () => {

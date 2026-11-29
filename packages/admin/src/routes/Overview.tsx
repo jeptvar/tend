@@ -11,6 +11,7 @@ import {
 } from "../components/AuthLayout.tsx";
 import { BrowserFrame } from "../components/BrowserFrame.tsx";
 import { EntryPicture } from "../components/EntryRow.tsx";
+import { HowToUpdate } from "../components/HowToUpdate.tsx";
 import { Icon } from "../components/icons.tsx";
 import { OutLink } from "../components/OutLink.tsx";
 import { PageFrame } from "../components/PageFrame.tsx";
@@ -67,10 +68,10 @@ interface OverviewInfo {
 const OVERVIEW_KEY = ["overview"];
 
 /**
- * What has a notice of its own: a data folder that would be lost, on every screen (§13), and
- * pictures that can't be added, here and in Media.
+ * What has a notice of its own: a data folder that would be lost, on every screen (§13),
+ * pictures that can't be added, here and in Media, and an update, here.
  */
-const NOTICED_ALREADY = new Set(["kept", "pictures"]);
+const NOTICED_ALREADY = new Set(["kept", "pictures", "version"]);
 
 /** How often the Owner is reminded to download a backup (PLAN.md §13): once a month. */
 const BACKUP_REMINDER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -164,6 +165,43 @@ function FixNotice() {
           values={{ place: <FormattedMessage id="settings.health" /> }}
         />
       </Link>
+    </section>
+  );
+}
+
+/** That there's a newer Tend (PLAN.md J9), and how to get it where this one runs. */
+function UpdateNotice() {
+  const health = useHealth();
+  const update = health.data?.update;
+  if (!health.data || !update) return null;
+  return (
+    <section
+      aria-labelledby="overview-update"
+      className={`mt-6 [overflow-wrap:anywhere] ${
+        update.security
+          ? "rounded-2xl border-2 border-danger bg-danger-soft p-5"
+          : "card p-5 sm:px-6"
+      }`}
+    >
+      <h2
+        id="overview-update"
+        className={`text-lg font-semibold ${update.security ? "text-danger" : ""}`}
+      >
+        <FormattedMessage id={update.security ? "update.readySecurity" : "update.ready"} />
+      </h2>
+      <p className="mt-1">
+        <FormattedMessage
+          id="update.which"
+          values={{ version: update.version, current: health.data.version }}
+        />
+      </p>
+      <div className="mt-3">
+        <HowToUpdate
+          update={update}
+          current={health.data.version}
+          platform={health.data.platform}
+        />
+      </div>
     </section>
   );
 }
@@ -652,6 +690,7 @@ function OverviewScreen({ me }: { me: Me }) {
       </p>
       {me.user.role === "admin" && <PicturesNotice me={me} />}
       {me.user.role === "admin" && <FixNotice />}
+      {me.user.role === "admin" && <UpdateNotice />}
       {askAddress && <AddressCheck />}
       {waiting}
       <div className={`mt-6 grid gap-5 ${hasSteps ? "xl:grid-cols-[1.6fr_1fr]" : ""}`}>

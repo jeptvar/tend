@@ -14,6 +14,7 @@ import {
 
 function health(findings: Finding[]): Health {
   return {
+    update: null,
     version: "1.2.3",
     node: "26.13.1",
     platform: "local",

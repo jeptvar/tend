@@ -22,5 +22,6 @@ The first version, a developer preview.
 - **People:** Admins and Editors, invited with a link. Recovery codes get you back in without email. Account lists where you're signed in, and signs out one device or all of them. Inviting, changing or removing someone, and downloading a backup, ask for your password again when it hasn't been typed on that device for 10 minutes. `TEND_RECOVERY` is the last way back in for the Owner, with nothing else left: Tend prints a code as it starts.
 - **Backups:** the whole site as one file, a copy of the data every day, and a check on how full the disk is. A backup starts a new site anywhere, and the Owner can put the site back as it was from Settings → Backups.
 - **Site Health,** in Settings: how your site and its server are doing, what to fix first, and what to send with a question. Overview says when something has to be fixed.
+- **Updates:** once a week, Tend looks for a newer version, and Overview and Site Health say when there's one, with the steps for where your site runs. It sends nothing about your site. `TEND_UPDATE_CHECK=0` turns it off.
 - **The command line:** `tendcms start`, `backup`, `restore`, `doctor`, `setup-code`, `reset-password` and `theme copy`.
 - Public pages have no JavaScript, and neither they nor the admin ask anything of anyone else's server.

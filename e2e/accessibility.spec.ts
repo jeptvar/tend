@@ -13,6 +13,7 @@ import {
   photo,
   pretendDataIsAtRisk,
   pretendRecoveryIsSet,
+  pretendUpdateIsReady,
   type Site,
   test,
   upload,
@@ -399,6 +400,23 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${signedIn.base}/admin/settings/health`);
       await expect(page.getByRole("region", { name: "Signing in" })).toBeVisible();
       await expectNoViolations(page, "site health, with something to fix");
+    });
+
+    test("an update, and how to get it, have no accessibility violations", async ({
+      page,
+      signedIn,
+    }) => {
+      await pretendUpdateIsReady(page, { security: true, platform: "docker" });
+      await page.goto(`${signedIn.base}/admin/`);
+      const notice = page.getByRole("region", { name: "An update with security fixes is ready" });
+      await expect(notice).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectNoViolations(page, "overview, with an update");
+      await notice.getByRole("button", { name: "How to update" }).click();
+      const dialog = page.getByRole("dialog", { name: "Update to Tend 0.1.1" });
+      await dialog.getByText("Show details for your developer").click();
+      await expect(dialog.getByText("npm install tendcms@0.1.1")).toBeVisible();
+      await expectNoViolations(page, "how to update, with the details");
     });
 
     test("the editor has no accessibility violations, whatever's open", async ({

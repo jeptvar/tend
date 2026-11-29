@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type { UpdateSettings } from "../../updates.ts";
 import type { Orm } from "../client.ts";
 import { settings } from "../schema.ts";
 
@@ -29,6 +30,7 @@ export interface SettingValues {
   site: SiteSettings;
   setup: SetupSettings;
   backups: BackupSettings;
+  updates: UpdateSettings;
 }
 
 /** Saves something Tend keeps track of, which isn't anyone's change to undo. */

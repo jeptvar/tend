@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, test } from "vitest";
-import { changesIn, checkRelease } from "../../../scripts/check-release.mjs";
+import { changesIn, checkRelease, dayIn } from "../../../scripts/check-release.mjs";
 import { readTarball, startRegistry } from "../../../scripts/registry.mjs";
 import { tempDir } from "./helpers.ts";
 
@@ -47,6 +47,7 @@ function ready(changes: Record<string, string | object> = {}): string {
     "CHANGELOG.md": CHANGELOG,
     "fixtures/upgrades/0.1.0.db.gz": "",
     "fixtures/upgrades/0.1.0.json.gz": "",
+    "releases.json": { releases: [{ version: "0.1.0", date: "2026-12-01", security: false }] },
     ...changes,
   });
   return root;
@@ -90,6 +91,7 @@ describe("what has to be true of a release", () => {
     write(root, {
       "packages/tendcms/package.json": { version: "0.2.0" },
       "packages/create-tend/package.json": { version: "0.2.0" },
+      "releases.json": { releases: [{ version: "0.2.0", date: "2027-01-15", security: false }] },
     });
     expect(checkRelease(root, "v0.2.0").problems).toHaveLength(2);
     expect(checkRelease(root, "v0.2.0").problems[0]).toContain("make-fixture.mjs makes it");
@@ -103,6 +105,30 @@ describe("what has to be true of a release", () => {
       problems: [],
       notes: "- To try out.",
     });
+  });
+
+  test("releases.json offers it as the changelog has it, security fixes and all", () => {
+    expect(checkRelease(ready({ "releases.json": { releases: [] } }), "v0.1.0").problems).toEqual([
+      'releases.json needs {"version":"0.1.0","date":"2026-12-01","security":false} in its releases.',
+    ]);
+    const late = { releases: [{ version: "0.1.0", date: "2026-12-02", security: false }] };
+    expect(checkRelease(ready({ "releases.json": late }), "v0.1.0").problems).toEqual([
+      'releases.json says {"version":"0.1.0","date":"2026-12-02","security":false}, and the changelog says {"version":"0.1.0","date":"2026-12-01","security":false}.',
+    ]);
+    expect(checkRelease(ready({ "releases.json": "{" }), "v0.1.0").problems).toEqual([
+      expect.stringMatching(/^releases\.json can't be read \(/),
+    ]);
+
+    const fixed = "## [0.1.0] - 2026-12-01\n\n### Security\n\n- A fix.\n";
+    expect(checkRelease(ready({ "CHANGELOG.md": fixed }), "v0.1.0").problems).toEqual([
+      'releases.json says {"version":"0.1.0","date":"2026-12-01","security":false}, and the changelog says {"version":"0.1.0","date":"2026-12-01","security":true}.',
+    ]);
+    const said = { releases: [{ version: "0.1.0", date: "2026-12-01", security: true }] };
+    expect(
+      checkRelease(ready({ "CHANGELOG.md": fixed, "releases.json": said }), "v0.1.0").problems,
+    ).toEqual([]);
+    expect(dayIn(CHANGELOG, "0.2.0")).toBe("2027-01-15");
+    expect(dayIn(CHANGELOG, "0.3.0")).toBeUndefined();
   });
 
   test("the notes are that version's alone", () => {

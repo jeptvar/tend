@@ -28,7 +28,17 @@ export interface Finding {
   text: string;
 }
 
+/** A newer Tend this one can update to, from when it last looked (PLAN.md J9). */
+export interface Update {
+  version: string;
+  /** When it came out, as YYYY-MM-DD. */
+  date: string | null;
+  /** Whether it, or a version on the way to it, has security fixes. */
+  security: boolean;
+}
+
 export interface Health {
+  update: Update | null;
   version: string;
   node: string;
   platform: string;
