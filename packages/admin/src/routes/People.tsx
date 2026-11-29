@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { FormattedDate, FormattedMessage, useIntl } from "react-intl";
 import { AdminLayout, initials, SignedIn } from "../components/AdminLayout.tsx";
 import { primaryButtonClass, secondaryButtonClass } from "../components/AuthLayout.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { Field, optionClass, PasswordField, radioClass } from "../components/fields.tsx";
 import { Icon } from "../components/icons.tsx";
+import { OneTimeLink } from "../components/OneTimeLink.tsx";
 import { withPassword } from "../components/PasswordAgain.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { showToast } from "../components/Toast.tsx";
@@ -49,56 +50,6 @@ const PEOPLE_KEY = ["people"];
 /** The roles someone can give: Admin only by the Owner. A Writer asks for reviews (v0.3). */
 function rolesFor(me: Me): Role[] {
   return me.user.isOwner ? ["editor", "writer", "admin"] : ["editor", "writer"];
-}
-
-/**
- * A link made just now, to copy and send however suits. Tend keeps only a hash of it, so it
- * can't be shown again: a new one can always be made.
- */
-function OneTimeLink({ link, label, children }: { link: string; label: string; children: string }) {
-  const intl = useIntl();
-  const inputId = useId();
-  const introRef = useRef<HTMLParagraphElement>(null);
-  const [status, setStatus] = useState("");
-  // It replaces the button that made it, so focus moves here rather than being lost.
-  useLayoutEffect(() => {
-    introRef.current?.focus();
-  }, []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setStatus(intl.formatMessage({ id: "people.copied" }));
-    } catch {
-      setStatus(intl.formatMessage({ id: "people.copyByHand" }));
-    }
-  }
-
-  return (
-    <div className="grid grid-cols-1 gap-3 rounded-2xl bg-mint p-4">
-      <p ref={introRef} tabIndex={-1} className="outline-none">
-        {children}
-      </p>
-      <label htmlFor={inputId} className="sr-only">
-        {label}
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <input
-          id={inputId}
-          readOnly
-          value={link}
-          onFocus={(event) => event.target.select()}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-edge bg-field px-3 font-mono text-sm"
-        />
-        <button type="button" onClick={copy} className={secondaryButtonClass}>
-          <FormattedMessage id="people.copy" />
-        </button>
-      </div>
-      <p role="status" className="text-sm empty:sr-only">
-        {status}
-      </p>
-    </div>
-  );
 }
 
 function InviteForm({ me }: { me: Me }) {

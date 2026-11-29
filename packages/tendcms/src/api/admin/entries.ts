@@ -44,6 +44,12 @@ import {
 import { writeSetting } from "../../content/settings.ts";
 import { existingTagIds } from "../../content/tags.ts";
 import type { Orm } from "../../db/client.ts";
+import {
+  createPreviewLink,
+  previewLinks,
+  revokePreviewLink,
+  type Token,
+} from "../../db/repo/tokens.ts";
 import type { User } from "../../db/repo/users.ts";
 import { uuidv7 } from "../../ids.ts";
 import { findMedia, mediaWidths, variantUrl } from "../../media/library.ts";
@@ -600,6 +606,38 @@ export function registerEntryRoutes(routing: Routing, options: AdminOptions): vo
       return c.json(await entryJson(restored));
     },
   );
+
+  /** A preview link as the admin shows it: never its token, which its maker sees once. */
+  function previewLinkJson(link: Token, madeBy: string | null) {
+    return { id: link.id, createdAt: link.createdAt, expiresAt: link.expiresAt, madeBy };
+  }
+
+  // Private preview links (PLAN.md v0.3): whoever has one sees the post or page as it is, for a
+  // week, without signing in. They're for whoever could publish it, who decides who sees it.
+  entryRoute("get", "/entries/:id/preview-links", "entry:publish", async (c, _user, entry) =>
+    c.json({
+      links: previewLinks(orm, entry.id, now()).map((link) => previewLinkJson(link, link.madeBy)),
+    }),
+  );
+
+  entryRoute("post", "/entries/:id/preview-links", "entry:publish", async (c, user, entry) => {
+    if (entry.trashedAt !== null) {
+      throw new ApiError(409, "in_trash", "This is in the Trash.", {
+        fix: "Restore it before sharing a preview.",
+      });
+    }
+    const { token, link } = createPreviewLink(orm, {
+      entryId: entry.id,
+      createdBy: user.id,
+      now: now(),
+    });
+    return c.json({ link: previewLinkJson(link, user.name), token }, 201);
+  });
+
+  route("delete", "/preview-links/:lid", "entry:publish", async (c) => {
+    revokePreviewLink(orm, c.req.param("lid") ?? "", now());
+    return c.body(null, 204);
+  });
 
   entryRoute("get", "/preview/:id", "entry:read", async (c, _user, entry) => {
     c.header("Cache-Control", "no-store");

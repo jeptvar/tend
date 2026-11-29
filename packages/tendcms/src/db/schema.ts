@@ -82,6 +82,10 @@ export const tokens = sqliteTable(
     role: text("role", { enum: ["admin", "editor", "writer"] }),
     /** A reset link's or a recovery code's: whose it is. */
     userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    /** A preview link's: the post or page it shows. It goes when that's deleted for good. */
+    entryId: text("entry_id").references((): AnySQLiteColumn => entries.id, {
+      onDelete: "cascade",
+    }),
     createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: integer("created_at").notNull(),
     /** Null for recovery codes, which last until they're used or replaced. */
@@ -100,6 +104,8 @@ export const tokens = sqliteTable(
     ),
     index("tokens_by_user").on(t.userId, t.kind),
     index("tokens_by_email").on(t.email, t.kind),
+    // Deleting a post forever looks here for its links, and Share lists them.
+    index("tokens_by_entry").on(t.entryId),
   ],
 );
 

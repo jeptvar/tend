@@ -15,6 +15,7 @@ import {
   findLiveHomeSlug,
   findLivePaths,
   findLivePosts,
+  getEntry,
   type LiveEntry,
   type LiveSummary,
   listLiveForSitemap,
@@ -45,6 +46,7 @@ import {
 } from "../content/tags.ts";
 import type { Orm } from "../db/client.ts";
 import { getSetting, type SiteSettings } from "../db/repo/settings.ts";
+import { findUsableToken, tokenId } from "../db/repo/tokens.ts";
 import { ownerExists } from "../db/repo/users.ts";
 import {
   downloadName,
@@ -148,6 +150,9 @@ export interface PreviewInput {
 }
 
 const POSTS_PER_PAGE = 10;
+/** Above anything a theme draws, in the site's own green, readable anywhere. */
+const PREVIEW_NOTE_STYLE =
+  "position:relative;z-index:2147483647;margin:0;padding:10px 16px;background:#14432f;color:#fff;font:500 15px/1.4 system-ui,sans-serif;text-align:center";
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const THEME_SETTLE_MS = 100;
 const FEED_SIZE = 20;
@@ -1272,6 +1277,28 @@ export function createSite(options: SiteOptions): Site {
     });
   });
 
+  // A private preview (PLAN.md v0.3): a post or page as it is, for whoever has the link, however
+  // hidden the site is. It's never kept, and never listed by search engines. A link that
+  // doesn't work is like any address with nothing at it.
+  app.get("/p/:token", async (c) => {
+    const link = findUsableToken(orm, "preview", tokenId(c.req.param("token")), now());
+    const entry = link?.entryId ? await getEntry(orm, link.entryId) : undefined;
+    if (!entry || entry.trashedAt !== null) return notFound(c);
+    const html = await sharedPreview(
+      {
+        type: entry.type,
+        isHome: entry.isHome,
+        title: entry.title,
+        slug: entry.slug,
+        data: entry.data as PreviewInput["data"],
+        firstPublishedAt: entry.firstPublishedAt,
+        now: now(),
+      },
+      entry.publishedRevId === null ? "no" : entry.dirty === 1 ? "changed" : "same",
+    );
+    return c.html(html, 200, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+  });
+
   app.get("/feed", (c) => c.redirect("/rss.xml", 301));
   app.get("/rss.xml", (c) => cached(c, "/rss.xml", () => renderFeed(c)));
   app.get("/sitemap.xml", (c) => cached(c, "/sitemap.xml", () => renderSitemap(c)));
@@ -1377,6 +1404,11 @@ export function createSite(options: SiteOptions): Site {
   }
 
   async function preview(input: PreviewInput): Promise<string> {
+    return await asPreview(await drawPreview(input));
+  }
+
+  /** A post or page as it would be on the site, with what's saved and not published. */
+  async function drawPreview(input: PreviewInput): Promise<string> {
     const doc: Doc = input.data.doc;
     const { html, text } = renderDoc(doc);
     const slug = input.slug || "preview";
@@ -1405,9 +1437,26 @@ export function createSite(options: SiteOptions): Site {
     await loadSite();
     const base = await pageBase(undefined, entryFacts(entry), { preview: true });
     const more = { [input.type === "post" ? "post" : "page"]: liveJson(entry) };
-    return await asPreview(
-      await renderTemplate(input.isHome === 1 ? "home" : input.type, base, more),
-    );
+    return await renderTemplate(input.isHome === 1 ? "home" : input.type, base, more);
+  }
+
+  /**
+   * The same, for whoever was sent a link to it (PLAN.md v0.3), in a tab of its own. A line at
+   * the top says it's a preview, so nobody takes it for what's on the site.
+   */
+  async function sharedPreview(input: PreviewInput, onSite: "no" | "changed" | "same") {
+    const words = {
+      no: "A preview: this isn't on the site yet.",
+      changed: "A preview: these changes aren't on the site yet.",
+      same: "A preview: this is on the site as it is.",
+    }[onSite];
+    const note = `<p lang="en" role="note" style="${PREVIEW_NOTE_STYLE}">${words}</p>`;
+    const drawn = await drawPreview(input);
+    const html = /<body[^>]*>/i.test(drawn)
+      ? drawn.replace(/<body[^>]*>/i, (tag) => `${tag}${note}`)
+      : `${note}${drawn}`;
+    // Pictures on a hidden site need a key, which a preview gets as the admin's does.
+    return (await whoCanSee()) === "private" ? pictureKeys.addTo(html, now()) : html;
   }
 
   async function previewDesign(design: DesignSettings): Promise<string> {

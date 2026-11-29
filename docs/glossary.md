@@ -11,6 +11,7 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Publish**, **Publish changes** | Putting it on the site | Deploy, push |
 | **Later**, **Scheduled** | Set to go on the site by itself at a time | Queued, timed post |
 | **Ask for review**, **Waiting for review** | A Writer asking for a post to be published | Submit, pending approval |
+| **Share a preview** | A link to see something before it's on the site | Draft link, private URL |
 | **On your site** | Visitors can see it | Live, unless anyone can reach the site |
 | **Homepage** | The page at the site's own address | Front page, index |
 | **Site menu** | The links at the top and bottom | Navigation, nav |

@@ -55,6 +55,12 @@ Later changes are saved as you make them, and stay off your site too. The status
 
 **Preview** shows how it will look, on a computer and on a phone.
 
+## Share a preview
+
+To show someone a post or page before it's on your site, choose **Preview**, then **Share**, then **Make a link**, and send them the link however suits. They don't need to sign in. They see it as it is when they open it, with a line at the top saying it's a preview, even while your site is hidden. Search engines don't list it.
+
+A link works for 7 days. **Take back** ends it sooner. Tend can't show a link again once you've left it, so make another if you need it. Moving the post to the Trash stops its links working too. Sharing is for Editors and Admins: a Writer [asks for a review](#ask-for-a-review) instead.
+
 ## Publish later
 
 Something that isn't on your site yet can go on it by itself, at a time you choose.

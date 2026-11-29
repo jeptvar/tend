@@ -22,7 +22,7 @@ Tend keeps, on your server only:
 |---|---|
 | Name, email, role, and a hash of their password | Until they're removed |
 | Each place they're signed in: when, the browser's name for itself, and part of the address (the first three numbers of an IPv4 address, or the first half of an IPv6 one) | Until it ends: two weeks without use, or 60 days |
-| Invitations, links for a new password, and recovery codes, as hashes | 30 days after they can't be used |
+| Invitations, links to a preview, links for a new password, and recovery codes, as hashes | 30 days after they can't be used |
 | Who wrote, changed and published what | With what it's about |
 
 Two cookies are set when someone signs in: one that keeps them signed in, and one, kept for a year, that says they've signed in on this device before, so that someone else's guessing at their password doesn't hold them up. The admin also keeps unsaved writing in the browser until it's on the server, and small choices such as light or dark.

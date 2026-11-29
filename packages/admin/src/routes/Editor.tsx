@@ -2293,7 +2293,15 @@ function EditorScreen({
         />
       )}
       {previewHtml !== null && (
-        <PreviewDialog html={previewHtml} onClose={() => setPreviewHtml(null)} />
+        <PreviewDialog
+          html={previewHtml}
+          onClose={() => setPreviewHtml(null)}
+          share={
+            canPublishRole
+              ? { entryId: entry.id, base: me.site.address ?? window.location.origin }
+              : undefined
+          }
+        />
       )}
       {historyOpen && (
         <HistoryDialog
