@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Route, Router, Switch } from "wouter";
 import { Loading } from "./components/AuthLayout.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
+import { PasswordAgain } from "./components/PasswordAgain.tsx";
 import { Toaster } from "./components/Toast.tsx";
 import { SetupProvider } from "./lib/setup-state.tsx";
 import { AcceptInvite, Recover, ResetPassword } from "./routes/Access.tsx";
@@ -72,6 +73,7 @@ export function App() {
           </Suspense>
         </ErrorBoundary>
         <Toaster />
+        <PasswordAgain />
       </SetupProvider>
     </Router>
   );

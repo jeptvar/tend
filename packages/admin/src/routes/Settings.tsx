@@ -14,6 +14,7 @@ import { Field, optionClass, PasswordField, radioClass } from "../components/fie
 import { Icon, type IconName } from "../components/icons.tsx";
 import { MediaPicker } from "../components/MediaPicker.tsx";
 import { OutLink } from "../components/OutLink.tsx";
+import { downloadWithPassword } from "../components/PasswordAgain.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { showToast } from "../components/Toast.tsx";
 import { Waiting } from "../components/Waiting.tsx";
@@ -1021,7 +1022,12 @@ function BackupsSection({ me }: { me: Me }) {
         </p>
         {me.user.isOwner ? (
           <div>
-            <a href={BACKUP_DOWNLOAD_URL} download className={primaryButtonClass}>
+            <a
+              href={BACKUP_DOWNLOAD_URL}
+              download
+              onClick={(event) => downloadWithPassword(event, BACKUP_DOWNLOAD_URL)}
+              className={primaryButtonClass}
+            >
               <Icon name="download" className="size-4.5" />
               <FormattedMessage id="backups.download.button" />
             </a>
@@ -1122,6 +1128,9 @@ function BackupsSection({ me }: { me: Me }) {
                       <a
                         href={copyDownloadUrl(snapshot.id)}
                         download
+                        onClick={(event) =>
+                          downloadWithPassword(event, copyDownloadUrl(snapshot.id))
+                        }
                         aria-label={intl.formatMessage(
                           { id: "backups.copies.downloadNamed" },
                           { date: when },

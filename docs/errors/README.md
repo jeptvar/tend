@@ -9,6 +9,7 @@ Every message Tend shows says what happened and what to do. These pages say more
 - [Too many tries](too_many_tries.md)
 - [Tend is busy](busy.md)
 - [That isn't your password](password_wrong.md)
+- [Your password, again](password_again.md)
 - [Recovery code not accepted](recovery_failed.md)
 - [The link for a new password doesn't work](reset_unknown.md)
 - [The invite doesn't work](invite_unknown.md)

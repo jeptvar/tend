@@ -34,6 +34,8 @@ import {
   createSessionIfPasswordUnchanged,
   deleteSession,
   deleteUserSessions,
+  notePasswordTyped,
+  passwordIsRecent,
   storedSessionId,
 } from "../db/repo/sessions.ts";
 import { getSetting } from "../db/repo/settings.ts";
@@ -147,6 +149,14 @@ const loginSchema = z.object({
     .string({ error: "Type your password." })
     .min(1, "Type your password.")
     .max(MAX_PASSWORD_LENGTH * 4, "That email and password don't match."),
+});
+
+/** Someone's own password, typed again before something that matters. */
+const confirmSchema = z.object({
+  password: z
+    .string({ error: "Type your password." })
+    .min(1, "Type your password.")
+    .max(MAX_PASSWORD_LENGTH * 4, "That isn't your password."),
 });
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -288,6 +298,9 @@ export function createAuthRoutes(options: AuthOptions): Hono {
     }
     loginAttemptsPerAddress.refund(addressKey);
     loginAttemptsPerAccount.refund(accountKey);
+    // Typed on this device just now, so what asks for it again won't for a while.
+    const token = getCookie(c, sessionCookie());
+    if (token) notePasswordTyped(orm, token, now());
   }
 
   /** Checks the setup code, counting only wrong guesses against the visitor's address. */
@@ -497,6 +510,21 @@ export function createAuthRoutes(options: AuthOptions): Hono {
     const user = await requireUser(c);
     await deleteUserSessions(orm, user.id);
     deleteCookie(c, sessionCookie(), cookieBase());
+    return c.body(null, 204);
+  });
+
+  // Sudo mode (PLAN.md §12): the password again, before what could let someone else in or
+  // take the site's secrets away. Once typed, it holds on this device for 10 minutes.
+  app.get("/confirm", async (c) => {
+    await requireUser(c);
+    const token = getCookie(c, sessionCookie());
+    return c.json({ recent: token !== undefined && passwordIsRecent(orm, token, now()) });
+  });
+
+  app.post("/confirm", async (c) => {
+    const user = await requireUser(c);
+    const { password } = parse(confirmSchema, await readJson(c));
+    await confirmPassword(c, user, password);
     return c.body(null, 204);
   });
 

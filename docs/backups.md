@@ -15,7 +15,7 @@ A host's own snapshot of a volume is good to have as well. It isn't a backup you
 
 **Settings**, then **Backups**, then **Download backup**. Only the Owner can.
 
-**Keep it private.** It holds everyone's sign-in details, so anyone who has it can make a copy of your site.
+**Keep it private.** It holds everyone's sign-in details, so anyone who has it can make a copy of your site. That's why it asks for your password first when you haven't typed it on this device for 10 minutes, and so does downloading one of the copies below.
 
 Overview reminds the Owner when it's been a month. From the command line: `tendcms backup`, which can run beside the site.
 

@@ -1,8 +1,10 @@
 import { type Context, Hono } from "hono";
+import { getCookie } from "hono/cookie";
 import type { z } from "zod";
-import { currentUser } from "../../auth/current-user.ts";
+import { currentUser, sessionCookieName } from "../../auth/current-user.ts";
 import { type Action, can, type Subject } from "../../auth/policy.ts";
 import type { Orm } from "../../db/client.ts";
+import { passwordIsRecent } from "../../db/repo/sessions.ts";
 import type { User } from "../../db/repo/users.ts";
 import type { MediaStore } from "../../media/store.ts";
 import type { PreviewInput } from "../../site/router.ts";
@@ -30,6 +32,8 @@ export interface RoutePolicy {
   path: string;
   action: Action;
   subject: SubjectKind | null;
+  /** Whether it asks for the password again, unless it was typed in the last 10 minutes. */
+  recentPassword: boolean;
 }
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
@@ -51,6 +55,12 @@ export interface Routing {
   refuse(): ApiError;
   /** A route with no particular thing involved. */
   route(method: Method, path: string, action: Action, handler: Handler<[]>): void;
+  /**
+   * The same, for what could let someone else in or take the site's secrets away (sudo mode,
+   * PLAN.md §12): it asks for the password again, unless it was typed on this device in the
+   * last 10 minutes.
+   */
+  routeWithPassword(method: Method, path: string, action: Action, handler: Handler<[]>): void;
   /** A route about one thing, checked against that thing. */
   subjectRoute<S>(
     method: Method,
@@ -59,6 +69,13 @@ export interface Routing {
     subject: SubjectLoader<S>,
     handler: Handler<[S]>,
   ): void;
+}
+
+/** The answer for something that needs the password again first. */
+export function passwordAgain(): ApiError {
+  return new ApiError(403, "password_again", "Type your password to carry on.", {
+    fix: "It's asked for again when it hasn't been typed here for 10 minutes, so nobody can do this from a device you left signed in.",
+  });
 }
 
 /** The answer for anyone not signed in, wherever it's found out first. */
@@ -83,9 +100,31 @@ export function createRouting(options: {
     return user;
   }
 
+  function requireRecentPassword(c: Context): void {
+    const token = getCookie(c, sessionCookieName(options.address.secure));
+    if (!token || !passwordIsRecent(options.orm, token, now())) throw passwordAgain();
+  }
+
   function refuse(): ApiError {
     return new ApiError(403, "not_allowed", "Your account can't do that.", {
       fix: "Ask whoever runs this site.",
+    });
+  }
+
+  function plainRoute(
+    method: Method,
+    path: string,
+    action: Action,
+    handler: Handler<[]>,
+    recentPassword: boolean,
+  ): void {
+    policies.push({ method: method.toUpperCase(), path, action, subject: null, recentPassword });
+    app[method](path, async (c) => {
+      const user = await requireUser(c);
+      if (!can(user, action)) throw refuse();
+      // After the role, so it's only asked of someone who could do this at all.
+      if (recentPassword) requireRecentPassword(c);
+      return handler(c, user);
     });
   }
 
@@ -95,15 +134,19 @@ export function createRouting(options: {
     now,
     refuse,
     route(method, path, action, handler) {
-      policies.push({ method: method.toUpperCase(), path, action, subject: null });
-      app[method](path, async (c) => {
-        const user = await requireUser(c);
-        if (!can(user, action)) throw refuse();
-        return handler(c, user);
-      });
+      plainRoute(method, path, action, handler, false);
+    },
+    routeWithPassword(method, path, action, handler) {
+      plainRoute(method, path, action, handler, true);
     },
     subjectRoute(method, path, action, subject, handler) {
-      policies.push({ method: method.toUpperCase(), path, action, subject: subject.kind });
+      policies.push({
+        method: method.toUpperCase(),
+        path,
+        action,
+        subject: subject.kind,
+        recentPassword: false,
+      });
       app[method](path, async (c) => {
         const user = await requireUser(c);
         const found = await subject.load(c);

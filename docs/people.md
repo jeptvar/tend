@@ -17,6 +17,8 @@ Everyone who can sign in to your site is under **People**, which Admins see.
 
 There's one **Owner**: whoever set the site up, until they hand it over.
 
+Inviting someone, changing what someone can do, making a new-password link and removing someone ask for your password again when you haven't typed it on this device for 10 minutes. Then they don't ask again for 10 minutes. It means nobody can do them from a device you left signed in.
+
 ## Invite someone
 
 1. Choose **People**.

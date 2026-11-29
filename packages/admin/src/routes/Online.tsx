@@ -5,6 +5,7 @@ import { AddressChoice } from "../components/AddressChoice.tsx";
 import { AdminLayout, SignedIn } from "../components/AdminLayout.tsx";
 import { primaryButtonClass, textLinkClass } from "../components/AuthLayout.tsx";
 import { OutLink } from "../components/OutLink.tsx";
+import { downloadWithPassword } from "../components/PasswordAgain.tsx";
 import { guide, RAILWAY_URL } from "../lib/docs.ts";
 import { onThisComputer } from "../lib/hosts.ts";
 import type { Me } from "../lib/queries.ts";
@@ -49,7 +50,12 @@ function OnlineScreen({ me }: { me: Me }) {
         <Step heading="online.backup">
           <Para id="online.backupBody" />
           {me.user.isOwner ? (
-            <a href={BACKUP_DOWNLOAD_URL} download className={primaryButtonClass}>
+            <a
+              href={BACKUP_DOWNLOAD_URL}
+              download
+              onClick={(event) => downloadWithPassword(event, BACKUP_DOWNLOAD_URL)}
+              className={primaryButtonClass}
+            >
               <FormattedMessage id="backups.download.button" />
             </a>
           ) : (

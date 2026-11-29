@@ -6,6 +6,7 @@ import { primaryButtonClass, secondaryButtonClass } from "../components/AuthLayo
 import { Dialog } from "../components/Dialog.tsx";
 import { Field, optionClass, PasswordField, radioClass } from "../components/fields.tsx";
 import { Icon } from "../components/icons.tsx";
+import { withPassword } from "../components/PasswordAgain.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { showToast } from "../components/Toast.tsx";
 import { Waiting } from "../components/Waiting.tsx";
@@ -112,10 +113,12 @@ function InviteForm({ me }: { me: Me }) {
 
   const send = useMutation({
     mutationFn: () =>
-      api<{ invite: Invite; token: string }>("/admin/people/invites", {
-        method: "POST",
-        body: { email, role },
-      }),
+      withPassword(() =>
+        api<{ invite: Invite; token: string }>("/admin/people/invites", {
+          method: "POST",
+          body: { email, role },
+        }),
+      ),
     onSuccess: ({ invite, token }) => {
       setMade({ email: invite.email, link: `${window.location.origin}/admin/invite#${token}` });
       setEmail("");
@@ -224,7 +227,9 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
   /** Changes something about them, with Undo to change it back. */
   const change = useMutation({
     mutationFn: (patch: { role?: Role; disabled?: boolean }) =>
-      api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: patch }),
+      withPassword(() =>
+        api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: patch }),
+      ),
     onSuccess: (changed, patch) => {
       void refresh();
       setRole(changed.role);
@@ -244,7 +249,9 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
         action: {
           label: intl.formatMessage({ id: "list.undo" }),
           run: () => {
-            void api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: before })
+            void withPassword(() =>
+              api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: before }),
+            )
               .then((back) => {
                 setRole(back.role);
                 void refresh();
@@ -263,11 +270,13 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
   });
   const reset = useMutation({
     mutationFn: () =>
-      api<{ token: string }>(`/admin/people/${person.id}/reset-link`, { method: "POST" }),
+      withPassword(() =>
+        api<{ token: string }>(`/admin/people/${person.id}/reset-link`, { method: "POST" }),
+      ),
     onSuccess: ({ token }) => setResetLink(`${window.location.origin}/admin/reset#${token}`),
   });
   const remove = useMutation({
-    mutationFn: () => api(`/admin/people/${person.id}`, { method: "DELETE" }),
+    mutationFn: () => withPassword(() => api(`/admin/people/${person.id}`, { method: "DELETE" })),
     onSuccess: () => {
       setConfirming(null);
       void refresh();

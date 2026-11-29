@@ -71,6 +71,13 @@
       "when": 1795770452086,
       "tag": "0009_scheduling",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795941740776,
+      "tag": "0010_password_again",
+      "breakpoints": true
     }
   ]
 }

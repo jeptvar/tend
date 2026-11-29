@@ -2,6 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   type APIRequestContext,
   type APIResponse,
@@ -187,6 +188,19 @@ export async function createEntry(
       data: {},
     })
   ).json();
+}
+
+/**
+ * As if every sign-in on this site were from long ago: the password hasn't been typed since,
+ * so what asks for it again will (sudo mode, PLAN.md §12).
+ */
+export function passwordTypedLongAgo(site: Site): void {
+  const db = new DatabaseSync(join(site.folder, "data", "tend.db"));
+  try {
+    db.exec("UPDATE sessions SET confirmed_at = 0");
+  } finally {
+    db.close();
+  }
 }
 
 export async function readEntry(page: Page, site: Site, id: string) {

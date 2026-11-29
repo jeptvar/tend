@@ -60,6 +60,8 @@ export const sessions = sqliteTable(
     userAgent: text("user_agent"),
     /** Truncated on purpose: /24 for IPv4, /64 for IPv6. */
     ipPrefix: text("ip_prefix"),
+    /** When its person last typed their password in it, signing in included (sudo mode). */
+    confirmedAt: integer("confirmed_at"),
   },
   (t) => [index("sessions_user_id").on(t.userId)],
 );

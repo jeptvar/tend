@@ -9,6 +9,7 @@ import {
   expect,
   openHistory,
   openSettings,
+  passwordTypedLongAgo,
   photo,
   pretendDataIsAtRisk,
   type Site,
@@ -449,6 +450,22 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Publish post now" }).click();
       await expect(page.getByRole("dialog", { name: "Your post is on your site." })).toBeVisible();
       await expectNoViolations(page, "the success screen");
+    });
+
+    test("asking for the password again has no accessibility violations", async ({
+      page,
+      signedIn,
+    }) => {
+      passwordTypedLongAgo(signedIn);
+      await page.goto(`${signedIn.base}/admin/people`);
+      await page.getByLabel("Their email").fill("ana@example.com");
+      await page.getByRole("button", { name: "Make an invite link" }).click();
+      const question = page.getByRole("dialog", { name: "Type your password to carry on" });
+      await expect(question).toBeVisible();
+      await expectNoViolations(page, "the password again");
+      await question.getByRole("button", { name: "Carry on" }).click();
+      await expect(question.getByText("Type your password.")).toBeVisible();
+      await expectNoViolations(page, "the password again, with nothing typed");
     });
 
     test("publishing later has no accessibility violations", async ({ page, signedIn }) => {

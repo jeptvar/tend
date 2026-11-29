@@ -1032,5 +1032,10 @@
   "forgot.developer": "Ask your developer",
   "forgot.npm": "In your site's folder, if it was made with npm:",
   "forgot.docker": "On the server, if it's in Docker:",
-  "forgot.developerHint": "They can run this where Tend is running, with your email. It shows a new password and signs you out everywhere."
+  "forgot.developerHint": "They can run this where Tend is running, with your email. It shows a new password and signs you out everywhere.",
+  "again.heading": "Type your password to carry on",
+  "again.why": "This is something only you should be able to do. Once you've typed your password, it isn't asked for again on this device for 10 minutes.",
+  "again.password": "Your password",
+  "again.carryOn": "Carry on",
+  "again.checking": "Checking…"
 }

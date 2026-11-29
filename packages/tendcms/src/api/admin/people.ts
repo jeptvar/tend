@@ -94,7 +94,7 @@ function noOne(): ApiError {
 
 export function registerPeopleRoutes(routing: Routing, options: AdminOptions): void {
   const { orm } = options;
-  const { now, route } = routing;
+  const { now, route, routeWithPassword } = routing;
 
   function personOr404(id: string): User {
     const person = orm.select().from(users).where(eq(users.id, id)).get();
@@ -122,9 +122,12 @@ export function registerPeopleRoutes(routing: Routing, options: AdminOptions): v
     });
   });
 
+  // What could let someone else in asks for the password again, unless it was typed on this
+  // device in the last 10 minutes (sudo mode, PLAN.md §12). Taking an invite back doesn't.
+
   // The link is made here once and kept only as a hash, so it can't be shown again later.
   // A new invite for the same email replaces the old one.
-  route("post", "/people/invites", "people:manage", async (c, user) => {
+  routeWithPassword("post", "/people/invites", "people:manage", async (c, user) => {
     const { email, role } = parseBody(inviteSchema, await readJson(c));
     if (!canManagePerson(user, { role, isOwner: false })) throw notYours(role);
     if (await findUserByEmail(orm, email)) {
@@ -147,7 +150,7 @@ export function registerPeopleRoutes(routing: Routing, options: AdminOptions): v
     return c.body(null, 204);
   });
 
-  route("patch", "/people/:pid", "people:manage", async (c, user) => {
+  routeWithPassword("patch", "/people/:pid", "people:manage", async (c, user) => {
     const { role, disabled } = parseBody(changeSchema, await readJson(c));
     const person = manageable(user, c.req.param("pid") ?? "");
     if (role && !canManagePerson(user, { role, isOwner: false })) throw notYours(role);
@@ -184,7 +187,7 @@ export function registerPeopleRoutes(routing: Routing, options: AdminOptions): v
 
   // For someone who's forgotten their password: the link goes to them however suits, and
   // lets them choose a new one. It takes the place of any earlier link.
-  route("post", "/people/:pid/reset-link", "people:manage", async (c, user) => {
+  routeWithPassword("post", "/people/:pid/reset-link", "people:manage", async (c, user) => {
     const person = manageable(user, c.req.param("pid") ?? "");
     if (person.disabledAt !== null) {
       throw new ApiError(409, "kept_out", `${person.name} can't sign in for now.`, {
@@ -201,7 +204,7 @@ export function registerPeopleRoutes(routing: Routing, options: AdminOptions): v
   });
 
   // Their sessions, reset links and recovery codes go with them. What they wrote stays.
-  route("delete", "/people/:pid", "people:manage", async (c, user) => {
+  routeWithPassword("delete", "/people/:pid", "people:manage", async (c, user) => {
     const person = manageable(user, c.req.param("pid") ?? "");
     orm.delete(users).where(eq(users.id, person.id)).run();
     return c.body(null, 204);
