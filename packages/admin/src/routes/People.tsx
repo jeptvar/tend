@@ -46,9 +46,9 @@ interface PeopleList {
 
 const PEOPLE_KEY = ["people"];
 
-/** The roles someone can give: Admin only by the Owner. Writer comes with reviews (v0.3). */
+/** The roles someone can give: Admin only by the Owner. A Writer asks for reviews (v0.3). */
 function rolesFor(me: Me): Role[] {
-  return me.user.isOwner ? ["editor", "admin"] : ["editor"];
+  return me.user.isOwner ? ["editor", "writer", "admin"] : ["editor", "writer"];
 }
 
 /**

@@ -59,6 +59,8 @@ interface OverviewInfo {
   drafts: Part;
   /** Set to go on the site by itself, the soonest first. */
   scheduled: Part;
+  /** What Writers have asked to have published, the longest waiting first. A Writer's own. */
+  review: Part;
   steps: { id: StepId; done: boolean }[];
   activity: Activity[];
   disk: { total: number; free: number; low: boolean } | null;
@@ -348,11 +350,14 @@ function EntryLinks({
   part,
   more,
   timeZone,
+  asked = false,
 }: {
   part: Part;
   more?: ReactNode;
   /** For a part that's waiting for its time: the site's, which it's said on. */
   timeZone?: string;
+  /** For what's waiting for review: when it was asked for, rather than last changed. */
+  asked?: boolean;
 }) {
   const intl = useIntl();
   return (
@@ -375,6 +380,13 @@ function EntryLinks({
                   <FormattedMessage
                     id="overview.goesOn"
                     values={{ when: siteTimeText(intl, entry.publishAt, timeZone, "short") }}
+                  />
+                ) : asked && entry.reviewRequestedAt !== null ? (
+                  <FormattedMessage
+                    id="overview.asked"
+                    values={{
+                      when: <FormattedDate value={entry.reviewRequestedAt} dateStyle="medium" />,
+                    }}
                   />
                 ) : (
                   <FormattedDate value={entry.updatedAt} dateStyle="medium" />
@@ -634,6 +646,40 @@ function OverviewScreen({ me }: { me: Me }) {
     });
   }
 
+  // Whoever can publish is asked to; a Writer sees their own, waiting (PLAN.md §6, v0.3).
+  const canPublish = me.user.role !== "writer";
+  const forReview = info && info.review.count > 0 && (
+    <Card
+      heading={
+        <FormattedMessage
+          id={canPublish ? "overview.review" : "overview.reviewOwn"}
+          values={{ count: info.review.count }}
+        />
+      }
+      className={`mt-7 ${canPublish ? "border-wait-line bg-linear-to-b from-wait-soft to-surface to-60%" : ""}`}
+    >
+      <p className="mt-1 text-muted">
+        <FormattedMessage id={canPublish ? "overview.reviewHint" : "overview.reviewOwnHint"} />
+      </p>
+      <EntryLinks
+        part={info.review}
+        asked
+        more={
+          info.review.count > info.review.entries.length && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
+              <FormattedMessage
+                id="overview.more"
+                values={{ count: info.review.count - info.review.entries.length }}
+              />
+              <Link href="/posts?show=review" className={textLinkClass}>
+                <FormattedMessage id="overview.reviewPosts" />
+              </Link>
+            </p>
+          )
+        }
+      />
+    </Card>
+  );
   const waiting = info && info.changes.count > 0 && (
     <Card
       heading={<FormattedMessage id="overview.changes" values={{ count: info.changes.count }} />}
@@ -692,6 +738,7 @@ function OverviewScreen({ me }: { me: Me }) {
       {me.user.role === "admin" && <FixNotice />}
       {me.user.role === "admin" && <UpdateNotice />}
       {askAddress && <AddressCheck />}
+      {forReview}
       {waiting}
       <div className={`mt-6 grid gap-5 ${hasSteps ? "xl:grid-cols-[1.6fr_1fr]" : ""}`}>
         <section aria-labelledby="overview-site" className="card min-w-0 p-4">

@@ -10,6 +10,7 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Changes saved, not on your site yet** | Published, with newer edits | Dirty, pending |
 | **Publish**, **Publish changes** | Putting it on the site | Deploy, push |
 | **Later**, **Scheduled** | Set to go on the site by itself at a time | Queued, timed post |
+| **Ask for review**, **Waiting for review** | A Writer asking for a post to be published | Submit, pending approval |
 | **On your site** | Visitors can see it | Live, unless anyone can reach the site |
 | **Homepage** | The page at the site's own address | Front page, index |
 | **Site menu** | The links at the top and bottom | Navigation, nav |
@@ -23,7 +24,7 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Media** | Photos and files | Assets, library |
 | **Trash** | Where things wait for 30 days | Bin, archive |
 | **History** | Earlier versions | Revisions, versions list |
-| **Owner**, **Admin**, **Editor** | What someone can do | Role, permission, user level |
+| **Owner**, **Admin**, **Editor**, **Writer** | What someone can do | Role, permission, user level |
 | **Person**, **people** | Whoever can sign in | User |
 | **Visitor** | Whoever looks at the site | User, reader |
 | **Recovery kit**, **recovery code** | The way back in without email | Backup codes |

@@ -23,11 +23,13 @@ import {
   spendVerifyTime,
   verifyPassword,
 } from "../auth/passwords.ts";
+import { can } from "../auth/policy.ts";
 import { AccountBackoff, TokenBuckets, WorkGate } from "../auth/ratelimit.ts";
 import { completeSetup, SetupClosedError } from "../auth/setup.ts";
 import { type SetupCodeSource, setupCodeMatches } from "../auth/setup-code.ts";
 import type { RestoreTarget } from "../backups/restore.ts";
 import type { Platform } from "../config.ts";
+import { countEntries } from "../content/entries.ts";
 import { isLocale, settingValue } from "../content/settings.ts";
 import { keepPictures, loadStarter, removePictures } from "../content/starters.ts";
 import type { Orm } from "../db/client.ts";
@@ -554,6 +556,10 @@ export function createAuthRoutes(options: AuthOptions): Hono {
       picturesWork: pictureError === undefined,
       // For whoever can do something about it.
       dataRisk: user.role === "admin" ? (options.dataRisk ?? null) : null,
+      // What Writers have asked to have published, for whoever can: the menu says how many.
+      waitingForReview: can(user, "entry:publish")
+        ? (await countEntries(orm, { authorId: undefined })).review
+        : 0,
     });
   });
 

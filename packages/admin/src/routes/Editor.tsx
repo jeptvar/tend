@@ -259,6 +259,8 @@ type Activity =
   | "publishing"
   | "scheduling"
   | "unscheduling"
+  | "asking"
+  | "takingBack"
   | "unpublishing"
   | "trashing"
   | "restoring"
@@ -1005,6 +1007,45 @@ function EditorScreen({
   }
 
   /**
+   * A Writer can't publish, so they ask an Editor or an Admin to (PLAN.md §6, v0.3). What's
+   * typed is saved first, so what they're asked to look at is all of it. Undo takes it back.
+   */
+  function onAskReview(): void {
+    run("asking", async () => {
+      await saveFirst();
+      const sent = session.current.saved;
+      acceptAnswer(
+        await api<EntryFull>(`/admin/entries/${entry.id}/request-review`, { method: "POST" }),
+        sent,
+      );
+      void queryClient.invalidateQueries({ queryKey: entriesKey(type) });
+      session.current.undoToast = showToast({
+        message: intl.formatMessage({ id: "editor.asked" }),
+        action: { label: intl.formatMessage({ id: "list.undo" }), run: onTakeBack },
+      });
+    });
+  }
+
+  function onTakeBack(): void {
+    run(
+      "takingBack",
+      async () => {
+        const sent = session.current.saved;
+        acceptAnswer(
+          await api<EntryFull>(`/admin/entries/${entry.id}/request-review`, {
+            method: "DELETE",
+          }),
+          sent,
+        );
+        void queryClient.invalidateQueries({ queryKey: entriesKey(type) });
+        showToast({ message: intl.formatMessage({ id: "editor.takenBack" }) });
+        statusRef.current?.focus();
+      },
+      { wait: true, evenIfClosed: true },
+    );
+  }
+
+  /**
    * After its time, the server will have put it on the site by itself, or found it couldn't.
    * This takes that in, but only while nothing is being saved or waiting to be, and the
    * server's version is still the one this window saved, as it is after that. Otherwise the
@@ -1601,15 +1642,17 @@ function EditorScreen({
                   ? "editor.takenOff"
                   : saving || unsaved
                     ? "editor.saving"
-                    : !isLive
-                      ? waitingFor !== null
-                        ? "editor.scheduled"
-                        : missedAt !== null
-                          ? "editor.missed"
-                          : "editor.saved"
-                      : current.dirty
-                        ? "status.changes"
-                        : "status.onSite";
+                    : current.reviewRequestedAt !== null
+                      ? "editor.waitingForReview"
+                      : !isLive
+                        ? waitingFor !== null
+                          ? "editor.scheduled"
+                          : missedAt !== null
+                            ? "editor.missed"
+                            : "editor.saved"
+                        : current.dirty
+                          ? "status.changes"
+                          : "status.onSite";
   const statusWhen = waitingFor ?? missedAt;
   const statusValues =
     statusWhen === null ? undefined : { when: siteTimeText(intl, statusWhen, me.site.timezone) };
@@ -1627,6 +1670,14 @@ function EditorScreen({
     toAddress(fields.title, type, "title") ||
     `${type}-${entry.id.slice(-8)}`;
   const canPublish = !busy && !locked && (!isLive || hasPendingChanges);
+  // A Writer asks instead, once there's something not on the site, and only once.
+  const reviewAsked = current.reviewRequestedAt !== null;
+  const canAsk = canPublish && !reviewAsked && current.status !== "scheduled";
+  const askId = reviewAsked
+    ? "editor.waitingForReview"
+    : isLive && !hasPendingChanges
+      ? "editor.published"
+      : "editor.askReview";
   const conflictIsMine = conflict?.updatedBy?.id === me.user.id;
   const conflictName = conflict?.updatedBy?.name ?? intl.formatMessage({ id: "editor.someone" });
   // The same as the server's rule: the start of the first paragraph.
@@ -1647,9 +1698,11 @@ function EditorScreen({
                 ? "waiting"
                 : statusId === "editor.missed"
                   ? "trouble"
-                  : statusId === "editor.scheduled"
-                    ? "scheduled"
-                    : "saved";
+                  : statusId === "editor.waitingForReview"
+                    ? "waiting"
+                    : statusId === "editor.scheduled"
+                      ? "scheduled"
+                      : "saved";
   // On a phone it's a line of its own when it's long, rather than half the bar, and always for
   // something on the site, so the page doesn't move with every save.
   const longStatus =
@@ -1659,6 +1712,8 @@ function EditorScreen({
     (activity !== null && activity !== "preparing") ||
     justUnpublished ||
     statusWhen !== null ||
+    // With Take back the request beside it.
+    (reviewAsked && !canPublishRole) ||
     pictures.going + pictures.failed > 0;
   const settingsName = intl.formatMessage({ id: `editor.settings.${type}` });
   const settings = (
@@ -1939,6 +1994,18 @@ function EditorScreen({
                 <FormattedMessage id="editor.discard" />
               </button>
             )}
+            {!canPublishRole && reviewAsked && !inTrash && (
+              <button
+                type="button"
+                aria-disabled={busy || locked}
+                onClick={() => {
+                  if (!busy && !session.current.locked) onTakeBack();
+                }}
+                className={`${textLinkClass} aria-disabled:opacity-60`}
+              >
+                <FormattedMessage id="editor.takeBack" />
+              </button>
+            )}
           </div>
           {!inTrash && (
             <>
@@ -1988,6 +2055,26 @@ function EditorScreen({
               className={`${primaryButtonClass} flex-1 max-md:ml-auto max-md:flex-none`}
             >
               <FormattedMessage id="list.restore" />
+            </button>
+          ) : !canPublishRole ? (
+            <button
+              type="button"
+              aria-disabled={!canAsk}
+              aria-label={intl.formatMessage({ id: askId })}
+              onClick={() => {
+                if (canAsk) onAskReview();
+              }}
+              className={`${primaryButtonClass} aria-disabled:opacity-60 max-md:px-4 ${
+                roomBeside && panelShown ? "md:flex-1" : ""
+              }`}
+            >
+              <span className="max-md:hidden">
+                <FormattedMessage id={askId} />
+              </span>
+              {/* The status says the rest, on a line of its own. */}
+              <span className="md:hidden">
+                <FormattedMessage id={reviewAsked ? "editor.waitingShort" : askId} />
+              </span>
             </button>
           ) : (
             canPublishRole && (

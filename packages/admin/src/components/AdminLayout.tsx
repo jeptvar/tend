@@ -81,6 +81,40 @@ function isHere(location: string, href: string): boolean {
   return href === "/" ? location === "/" : location === href || location.startsWith(`${href}/`);
 }
 
+/** A dot on a drawing, where there's no room for a number: the number is in its name. */
+function WaitingDot({ color = "bg-leaf" }: { color?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`absolute -top-1 -right-1.5 size-2.5 rounded-full ${color}`}
+    />
+  );
+}
+
+/** How many posts wait for review, to see. */
+function WaitingNumber({ count }: { count: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="ml-auto rounded-full bg-leaf px-2 text-[0.8125rem] font-bold text-[#0d3b26]"
+    >
+      {count}
+    </span>
+  );
+}
+
+/**
+ * And to hear, after the place's name: "Posts, 1 post waits for review". It's part of what the
+ * link says rather than a label of its own, which would have to include the number you see.
+ */
+function WaitingWords({ count }: { count: number }) {
+  return (
+    <span className="sr-only">
+      , <FormattedMessage id="nav.waiting" values={{ count }} />
+    </span>
+  );
+}
+
 /** The first letter of a name, or of its first two words, for a picture of someone or something. */
 export function initials(name: string, most = 2): string {
   return name
@@ -156,6 +190,8 @@ function Menu({
 
   function link({ href, id, icon, apart }: Place) {
     const here = isHere(location, href);
+    // What Writers have asked to have published, for whoever can publish it.
+    const waiting = href === "/posts" ? me.waitingForReview : 0;
     return (
       <li key={href} className={apart ? "mt-2 border-t border-white/10 pt-2" : ""}>
         <Link
@@ -165,8 +201,13 @@ function Menu({
           className={`${itemClass} ${here ? "bg-white/14 font-semibold text-white" : ""}`}
           {...hint(id)}
         >
-          <Icon name={icon} className={`size-5 ${here ? "text-leaf" : ""}`} />
+          <span className="relative shrink-0">
+            <Icon name={icon} className={`size-5 ${here ? "text-leaf" : ""}`} />
+            {waiting > 0 && rail && <WaitingDot />}
+          </span>
           {label(id)}
+          {waiting > 0 && <WaitingWords count={waiting} />}
+          {waiting > 0 && !rail && <WaitingNumber count={waiting} />}
         </Link>
       </li>
     );
@@ -356,6 +397,7 @@ function BottomBar({ me }: { me: Me }) {
 
   function link(href: string, id: string, icon: IconName) {
     const here = isHere(location, href);
+    const waiting = href === "/posts" ? me.waitingForReview : 0;
     return (
       <li>
         <Link
@@ -363,8 +405,12 @@ function BottomBar({ me }: { me: Me }) {
           aria-current={here ? "page" : undefined}
           className={`${barItemClass} ${here ? "font-semibold text-brand" : "text-muted"}`}
         >
-          <Icon name={icon} />
+          <span className="relative">
+            <Icon name={icon} />
+            {waiting > 0 && <WaitingDot color="bg-brand" />}
+          </span>
           <FormattedMessage id={id} />
+          {waiting > 0 && <WaitingWords count={waiting} />}
         </Link>
       </li>
     );

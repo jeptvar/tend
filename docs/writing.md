@@ -69,6 +69,16 @@ To change the time, or to put it on your site now instead, choose **Publish post
 
 If it can't go on at its time, because it has no title or another page took its address, it stays a draft. The editor says it didn't go on, and **Publish post** says why.
 
+## Ask for a review
+
+A Writer can't publish. Where **Publish post** would be, they have **Ask for review**:
+
+1. Write the post, with a title.
+2. Choose **Ask for review**. The editor says **Waiting for review**.
+3. An Editor or an Admin sees it on Overview, and a number beside **Posts** says how many are waiting. They open it, change what they'd like, and publish it, or set a time for it.
+
+Until then it's in the **For review** part of Posts, and you can carry on changing it: they'll see what's there when they open it. **Take back the request** stops it waiting. Once it's on your site, Overview's recent activity says who published it. To change it after that, change it and ask again.
+
 ## Get something back
 
 - **Undo** and **Redo** are in the toolbar.

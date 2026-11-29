@@ -35,7 +35,7 @@ export function EntryStatus({
   entry,
   timeZone,
 }: {
-  entry: Pick<EntrySummary, "url" | "dirty" | "status" | "publishAt">;
+  entry: Pick<EntrySummary, "url" | "dirty" | "status" | "publishAt" | "reviewRequestedAt">;
   /** The site's, which a time to publish at is on. */
   timeZone: string;
 }) {
@@ -57,11 +57,13 @@ export function EntryStatus({
     );
   }
   const [id, look, dot] =
-    entry.url === null
-      ? ["status.draft", "bg-sunken text-ink", "bg-edge"]
-      : entry.dirty
-        ? ["status.changes", "bg-wait-soft text-wait", "bg-[#d9962b]"]
-        : ["status.onSite", "bg-mint text-brand-strong", "bg-[#3fae74]"];
+    entry.reviewRequestedAt !== null
+      ? ["status.review", "bg-wait-soft text-wait", "bg-[#d9962b]"]
+      : entry.url === null
+        ? ["status.draft", "bg-sunken text-ink", "bg-edge"]
+        : entry.dirty
+          ? ["status.changes", "bg-wait-soft text-wait", "bg-[#d9962b]"]
+          : ["status.onSite", "bg-mint text-brand-strong", "bg-[#3fae74]"];
   return (
     <span
       className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${look}`}

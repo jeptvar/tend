@@ -8,6 +8,7 @@ export type Action =
   | "entry:read"
   | "entry:update"
   | "entry:publish"
+  | "entry:review"
   | "entry:trash"
   | "entry:delete"
   | "media:list"
@@ -75,7 +76,7 @@ const OWNER_ONLY_ACTIONS = new Set<Action>([
 
 /**
  * A Writer (v0.3) works on their own posts, adds pictures and describes their own, and can't
- * publish (PLAN.md §6). Media's routes also stop them describing a picture the site already
+ * publish (PLAN.md §6): they ask for a review instead, and take the request back. Media's routes also stop them describing a picture the site already
  * shows, since that would reach visitors without anyone looking it over.
  */
 const WRITER_ACTIONS = new Set<Action>([
@@ -85,7 +86,12 @@ const WRITER_ACTIONS = new Set<Action>([
   "media:upload",
   "tag:list",
 ]);
-const WRITER_OWN_ACTIONS = new Set<Action>(["entry:read", "entry:update", "media:update"]);
+const WRITER_OWN_ACTIONS = new Set<Action>([
+  "entry:read",
+  "entry:update",
+  "entry:review",
+  "media:update",
+]);
 
 /**
  * The one place that decides who can do what (PLAN.md §12), and deny is the default:

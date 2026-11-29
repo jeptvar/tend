@@ -33,6 +33,8 @@ export interface Me {
     path: string;
     platform: "railway" | "render" | "fly" | "docker" | "local";
   } | null;
+  /** For whoever can publish: how many posts Writers have asked to have published. */
+  waitingForReview: number;
 }
 
 export type EntryType = "post" | "page";
@@ -54,6 +56,8 @@ export interface EntrySummary {
    * meant to and couldn't, until someone does something about it.
    */
   publishAt: number | null;
+  /** When its Writer asked for it to be published, until someone does or it's taken back. */
+  reviewRequestedAt: number | null;
   firstPublishedAt: number | null;
   createdAt: number;
   updatedAt: number;
@@ -120,8 +124,11 @@ export interface RevisionDetail {
 export const SETUP_STATUS_KEY = ["setup-status"];
 export const ME_KEY = ["me"];
 
-/** The parts of a list of posts or pages, each with its own tab. */
-export const ENTRY_VIEWS = ["all", "drafts", "scheduled", "published", "trash"] as const;
+/**
+ * The parts of a list of posts or pages, each with its own tab. "review" is only there while
+ * something is waiting for one.
+ */
+export const ENTRY_VIEWS = ["all", "drafts", "scheduled", "review", "published", "trash"] as const;
 export type EntryView = (typeof ENTRY_VIEWS)[number];
 
 /** Longer than this, and a list may as well wait for whoever looks at it next. */

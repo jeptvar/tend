@@ -28,6 +28,7 @@ import {
   listRevisions,
   publishEntry,
   type Revision,
+  requestReview,
   restoreEntry,
   restoreRevision,
   saveEntry,
@@ -38,6 +39,7 @@ import {
   unpublishEntry,
   unscheduleEntry,
   userName,
+  withdrawReview,
 } from "../../content/entries.ts";
 import { writeSetting } from "../../content/settings.ts";
 import { existingTagIds } from "../../content/tags.ts";
@@ -60,7 +62,9 @@ const REVISION_PAGE_SIZE = 100;
 const typeSchema = z.enum(["post", "page"], { error: "That isn't a kind of content Tend knows." });
 
 const statusSchema = z
-  .enum(["draft", "scheduled", "published"], { error: "That isn't a part of the list." })
+  .enum(["draft", "scheduled", "published", "review"], {
+    error: "That isn't a part of the list.",
+  })
   .optional();
 
 /** A request that just missed its time still gets what was meant: on the site at once. */
@@ -157,6 +161,8 @@ export function summaryJson(entry: EntryRow) {
      * meant to and couldn't, until someone does something about it.
      */
     publishAt: entry.publishAt,
+    /** When its Writer asked for it to be published, until someone does or it's taken back. */
+    reviewRequestedAt: entry.reviewRequestedAt,
     firstPublishedAt: entry.firstPublishedAt,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
@@ -357,14 +363,14 @@ export function registerEntryRoutes(routing: Routing, options: AdminOptions): vo
       limit: PAGE_SIZE + 1,
     });
     // For the tabs, whichever is open and whatever is being looked for.
-    const { all, drafts, scheduled, published, trash } = await countEntries(orm, {
+    const { all, drafts, scheduled, review, published, trash } = await countEntries(orm, {
       type,
       authorId,
     });
     return c.json({
       entries: await listJson(orm, rows.slice(0, PAGE_SIZE)),
       nextCursor: rows.length > PAGE_SIZE ? String(offset + PAGE_SIZE) : null,
-      counts: { all, drafts, scheduled, published, trash },
+      counts: { all, drafts, scheduled, review, published, trash },
     });
   });
 
@@ -448,6 +454,16 @@ export function registerEntryRoutes(routing: Routing, options: AdminOptions): vo
     options.onSiteChanged(summaryJson(published).url ?? undefined);
     return c.json(await entryJson(published));
   });
+
+  // A Writer can't publish, so they ask for a review: Editors and Admins see it on Overview
+  // (PLAN.md §6, v0.3). Publishing it, or setting a time, answers it.
+  entryRoute("post", "/entries/:id/request-review", "entry:review", async (c, _user, entry) =>
+    c.json(await entryJson(await requestReview(orm, { id: entry.id, now: now() }))),
+  );
+
+  entryRoute("delete", "/entries/:id/request-review", "entry:review", async (c, _user, entry) =>
+    c.json(await entryJson(await withdrawReview(orm, { id: entry.id }))),
+  );
 
   entryRoute("post", "/entries/:id/unpublish", "entry:publish", async (c, user, entry) => {
     const { editSession, editSeq } = await actionBody(c);

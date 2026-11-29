@@ -45,6 +45,7 @@ const VIEW_QUERY: Record<EntryView, string> = {
   all: "",
   drafts: "&status=draft",
   scheduled: "&status=scheduled",
+  review: "&status=review",
   published: "&status=published",
   trash: "&view=trash",
 };
@@ -200,7 +201,10 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
     >
       <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <Tabs>
-          {ENTRY_VIEWS.map((option) => (
+          {ENTRY_VIEWS.filter(
+            // Only while a Writer is waiting for one, so a site without Writers never sees it.
+            (option) => option !== "review" || view === "review" || (counts?.review ?? 0) > 0,
+          ).map((option) => (
             <Tabs.Tab
               key={option}
               chosen={view === option}

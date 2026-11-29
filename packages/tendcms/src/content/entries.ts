@@ -285,10 +285,18 @@ export async function getEntry(orm: Orm, id: string): Promise<Entry | undefined>
 }
 
 /**
- * The parts of a list. "changes" is what's on the site with newer edits that aren't, and
- * "scheduled" what's set to go on the site by itself later.
+ * The parts of a list. "changes" is what's on the site with newer edits that aren't,
+ * "scheduled" what's set to go on the site by itself later, and "review" what a Writer has
+ * asked to have published.
  */
-export type EntryView = "all" | "drafts" | "scheduled" | "published" | "changes" | "trash";
+export type EntryView =
+  | "all"
+  | "drafts"
+  | "scheduled"
+  | "published"
+  | "changes"
+  | "review"
+  | "trash";
 
 export interface EntryFilter {
   /** Both kinds, when it isn't said. */
@@ -314,10 +322,14 @@ function inView(view: EntryView) {
   if (view === "trash") return isNotNull(entries.trashedAt);
   return and(
     isNull(entries.trashedAt),
-    view === "drafts" ? eq(entries.status, "draft") : undefined,
+    // What a Writer has asked about is waiting for review rather than being worked on.
+    view === "drafts"
+      ? and(eq(entries.status, "draft"), isNull(entries.reviewRequestedAt))
+      : undefined,
     view === "scheduled" ? eq(entries.status, "scheduled") : undefined,
     view === "published" || view === "changes" ? eq(entries.status, "published") : undefined,
     view === "changes" ? eq(entries.dirty, 1) : undefined,
+    view === "review" ? isNotNull(entries.reviewRequestedAt) : undefined,
   );
 }
 
@@ -345,8 +357,9 @@ export async function listEntries(
     .from(entries)
     .where(matching(input))
     .orderBy(
-      // What goes on the site first comes first.
+      // What goes on the site first comes first, and what has waited longest.
       ...(input.view === "scheduled" ? [asc(entries.publishAt)] : []),
+      ...(input.view === "review" ? [asc(entries.reviewRequestedAt)] : []),
       desc(entries.isHome),
       desc(entries.updatedAt),
       desc(entries.id),
@@ -422,6 +435,7 @@ export async function countEntries(
       scheduled: among("scheduled"),
       published: among("published"),
       changes: among("changes"),
+      review: among("review"),
       trash: among("trash"),
     })
     .from(entries)
@@ -433,7 +447,9 @@ export async function countEntries(
       ),
     )
     .get();
-  return counts ?? { all: 0, drafts: 0, scheduled: 0, published: 0, changes: 0, trash: 0 };
+  return (
+    counts ?? { all: 0, drafts: 0, scheduled: 0, published: 0, changes: 0, review: 0, trash: 0 }
+  );
 }
 
 /** Someone following "Try /blog/same-2" may type all of it, not just the last part. */
@@ -651,6 +667,8 @@ function publishInTransaction(
           }),
       publishAt: null,
       scheduledBy: null,
+      // Published is the answer to asking for a review.
+      reviewRequestedAt: null,
       firstPublishedAt: entry.firstPublishedAt ?? input.now,
       updatedAt: input.now,
     })
@@ -682,6 +700,61 @@ export async function publishEntry(
         });
       }
       return publishInTransaction(tx, entry, input);
+    },
+    { behavior: "immediate" },
+  );
+}
+
+/**
+ * A Writer asks for what they've written to be published (PLAN.md §6, v0.3). It's checked as
+ * publishing checks it, so whoever looks at it can publish it as it is. It waits until someone
+ * publishes it, sets a time for it, or moves it to the Trash, or the Writer takes it back.
+ * Asking again keeps the time it was first asked, so it doesn't lose its place.
+ */
+export async function requestReview(orm: Orm, input: { id: string; now: number }): Promise<Entry> {
+  return orm.transaction(
+    (tx) => {
+      const entry = requireEntry(tx, input.id);
+      if (entry.trashedAt !== null) {
+        throw new ApiError(409, "in_trash", "This is in the Trash.", {
+          fix: "Restore it before asking for a review.",
+        });
+      }
+      if (entry.status === "scheduled" || (entry.status === "published" && entry.dirty === 0)) {
+        throw new ApiError(
+          409,
+          "nothing_to_review",
+          entry.status === "scheduled"
+            ? "This is set to go on your site already."
+            : "This is on your site as it is, so there's nothing to review.",
+          { fix: "Change something first, then ask again." },
+        );
+      }
+      if (entry.title.trim() === "") {
+        throw new ApiError(400, "needs_fixing", "Give this a title before asking for a review.", {
+          field: "title",
+        });
+      }
+      const problem = addressProblem(tx, entry, publishSlug(entry));
+      if (problem) throw problem;
+      if (entry.reviewRequestedAt === null) {
+        tx.update(entries)
+          .set({ reviewRequestedAt: input.now })
+          .where(eq(entries.id, entry.id))
+          .run();
+      }
+      return requireEntry(tx, entry.id);
+    },
+    { behavior: "immediate" },
+  );
+}
+
+/** The Writer takes their request back. Asking twice changes nothing. */
+export async function withdrawReview(orm: Orm, input: { id: string }): Promise<Entry> {
+  return orm.transaction(
+    (tx) => {
+      tx.update(entries).set({ reviewRequestedAt: null }).where(eq(entries.id, input.id)).run();
+      return requireEntry(tx, input.id);
     },
     { behavior: "immediate" },
   );
@@ -742,6 +815,8 @@ export async function scheduleEntry(
           status: "scheduled",
           publishAt: input.at,
           scheduledBy: input.authorId,
+          // A time to go on the site is an answer to asking for a review too.
+          reviewRequestedAt: null,
           rev: entry.rev + 1,
           updatedBy: input.authorId,
           editSession: input.editSession ?? null,
@@ -1035,7 +1110,7 @@ export async function trashEntry(
       if (entry.trashedAt !== null) return entry;
       refuseForHome(entry, "moved to the Trash");
       tx.update(entries)
-        .set({ ...offTheSite(input, entry), trashedAt: input.now })
+        .set({ ...offTheSite(input, entry), reviewRequestedAt: null, trashedAt: input.now })
         .where(eq(entries.id, entry.id))
         .run();
       syncEntryRefs(tx, entry.id, "live", null);
@@ -1115,6 +1190,8 @@ export async function discardChanges(
           slug: live.slug,
           data,
           dirty: 0,
+          // The changes someone asked to have looked at are gone.
+          reviewRequestedAt: null,
           rev: entry.rev + 1,
           updatedBy: input.authorId,
           editSession: input.editSession ?? null,
