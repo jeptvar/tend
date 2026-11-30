@@ -359,6 +359,51 @@ test.describe("pictures", () => {
     }
   });
 
+  test("pictures one after another sit side by side, as tall as each other, and stack on a phone", async ({
+    page,
+    signedIn,
+  }) => {
+    const plain = await upload(page, signedIn, await photo(page, 1200, 800), "plain.jpg");
+    const tall = await upload(page, signedIn, await photo(page, 800, 1200, "#3355aa"), "tall.jpg");
+    const wide = await upload(page, signedIn, await photo(page, 1600, 900, "#55aa33"), "wide.jpg");
+    const url = await publishPage(page, signedIn, "Work", [
+      paragraph(text("Three pieces.")),
+      picture(plain.id, "Plain"),
+      picture(tall.id, "Tall"),
+      picture(wide.id, "Wide"),
+    ]);
+    for (const width of [1200, 768, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${signedIn.base}${url}`);
+      const shown = await page.evaluate(() => ({
+        window: document.documentElement.clientWidth,
+        across: document.documentElement.scrollWidth,
+        pictures: [...document.querySelectorAll(".t-gallery img")].map((image) => {
+          const { left, top, width, height } = image.getBoundingClientRect();
+          return { left, top, width, height };
+        }),
+      }));
+      expect(shown.pictures, `at ${width} px`).toHaveLength(3);
+      expect(shown.across, `nothing sideways at ${width} px`).toBeLessThanOrEqual(shown.window);
+      type Shown = (typeof shown.pictures)[number];
+      const [first, second, third] = shown.pictures as [Shown, Shown, Shown];
+      if (width >= 768) {
+        // One row, in the order they were put on the page, each as tall as the others.
+        expect(second.left).toBeGreaterThan(first.left + first.width);
+        expect(third.left).toBeGreaterThan(second.left + second.width);
+        for (const each of [second, third]) {
+          expect(Math.abs(each.top - first.top), `at ${width} px`).toBeLessThan(1);
+          expect(Math.abs(each.height - first.height), `at ${width} px`).toBeLessThan(1.5);
+        }
+      } else {
+        // One under another, each as wide as the others.
+        expect(second.top).toBeGreaterThan(first.top + first.height);
+        expect(third.top).toBeGreaterThan(second.top + second.height);
+        expect(second.width).toBeCloseTo(first.width, 0);
+      }
+    }
+  });
+
   test("a wide logo keeps its shape on a phone", async ({ page, signedIn }) => {
     const logo = await upload(page, signedIn, await photo(page, 800, 100, "#1f6f4a"), "logo.jpg");
     const design = await (await page.request.get(`${signedIn.base}/api/admin/design`)).json();

@@ -11,6 +11,9 @@ const ATTRIBUTE = / ([a-z-]+)="([^"<>]*)"/g;
  * attribute's value starts, which nothing that's been escaped can look like.
  */
 const ADDRESS_PLACEHOLDER = /(?<==")tend:(img|srcset):([0-9a-f-]{36})(?::(\d{1,5}))?/g;
+/** Pictures as wide as the words, one after another, put together by the document renderer. */
+const GALLERY_PLACEHOLDER =
+  /<tend-gallery>((?:<tend-image(?: [a-z-]+="[^"<>]*")*><\/tend-image>)+)<\/tend-gallery>/g;
 export const BUSINESS_PLACEHOLDER = "<tend-business></tend-business>";
 
 /** How wide each kind of picture is shown, to match the theme, so phones get small files. */
@@ -21,9 +24,29 @@ const SIZES: Record<string, string> = {
   full: "100vw",
   card: "(min-width: 82rem) 24rem, (min-width: 46rem) 46vw, 100vw",
   cover: "(min-width: 82rem) 76rem, 100vw",
+  // One of two side by side. Each in a gallery is given its own, from the rest of its row.
+  gallery: "(min-width: 82rem) 38rem, (min-width: 46rem) 50vw, 100vw",
 };
 /** Pictures in the text, which get a frame and can have a caption. */
-const IN_TEXT = new Set(["normal", "half", "wide", "full"]);
+const IN_TEXT = new Set(["normal", "half", "wide", "full", "gallery"]);
+
+/**
+ * Pictures side by side are as tall as each other in a row, and uncropped, so a row of wide
+ * ones holds fewer than a row of tall ones. These are Meadow's, in pixels: the wide column at
+ * its widest, the gap between pictures, and the height a row aims for, which looks like a row
+ * of pictures rather than a strip or a wall. On a phone they're one under another.
+ */
+const ROW_WIDTH = 1216;
+const ROW_GAP = 24;
+const ROW_HEIGHT = 360;
+const MOST_IN_A_ROW = 4;
+/** No row is taller than this many rem, in Meadow: a row of two tall ones is kept narrower. */
+const TALLEST_ROW_REM = 38;
+/**
+ * Meadow's column of words, in pixels. A picture narrower than it isn't stretched to fill it,
+ * and isn't stretched to fill a place in a row either: it stays on its own, at its own size.
+ */
+const WORDS_WIDTH = 672;
 const LOGO_HEIGHT_PX = 48;
 /** The size browsers that ignore srcset get. */
 const FALLBACK_WIDTH = 960;
@@ -74,6 +97,112 @@ function srcsetOf(item: Media, widths: number[], origin: string): string {
   return widths.map((width) => `${origin}${variantUrl(item, width)} ${width}w`).join(", ");
 }
 
+/** A picture there is to show: not gone, not in the Trash, and with its sizes made. */
+function showable(item: Media | undefined): item is Media & { width: number; height: number } {
+  return (
+    item?.kind === "image" &&
+    item.trashedAt === null &&
+    Boolean(item.width) &&
+    Boolean(item.height) &&
+    mediaWidths(item).length > 0
+  );
+}
+
+/** Its width over its height, as a theme is given it. */
+function ratioOf(item: { width: number; height: number }): number {
+  return Math.round((item.width / item.height) * 10_000) / 10_000;
+}
+
+/**
+ * How many pictures go in each row, given each one's width over its height, in order. Of every
+ * way to split them, it's the one whose rows come closest to ROW_HEIGHT, which keeps a picture
+ * from being left by itself in the last row, blown up across the width.
+ */
+export function galleryRows(ratios: readonly number[]): number[] {
+  const best: { cost: number; rows: number[] }[] = [{ cost: 0, rows: [] }];
+  for (let end = 1; end <= ratios.length; end++) {
+    let pick = { cost: Number.POSITIVE_INFINITY, rows: [] as number[] };
+    for (let size = 1; size <= Math.min(MOST_IN_A_ROW, end); size++) {
+      const before = best[end - size] as { cost: number; rows: number[] };
+      const sum = ratios.slice(end - size, end).reduce((total, ratio) => total + ratio, 0);
+      const height = (ROW_WIDTH - (size - 1) * ROW_GAP) / sum;
+      const cost = before.cost + ((height - ROW_HEIGHT) / ROW_HEIGHT) ** 2;
+      if (cost < pick.cost) pick = { cost, rows: [...before.rows, size] };
+    }
+    best.push(pick);
+  }
+  return best[ratios.length]?.rows ?? [];
+}
+
+interface Placed {
+  attributes: Map<string, string>;
+  ratio: number;
+}
+
+/**
+ * Pictures put together, as the page is shown. One that's gone or in the Trash is left out,
+ * as it is anywhere. A small one, narrower than the words, stands on its own and keeps those
+ * either side of it apart. Two or more left together are put in rows; one left alone is a
+ * picture as wide as the words again.
+ */
+function arrange(inner: string, found: ReadonlyMap<string, Media>): string {
+  const parts: string[] = [];
+  let together: Placed[] = [];
+  const close = () => {
+    if (together.length > 1) parts.push(inRows(together));
+    else parts.push(...together.map(({ attributes }) => placeholderOf(attributes)));
+    together = [];
+  };
+  for (const match of inner.matchAll(MEDIA_PLACEHOLDER)) {
+    const attributes = attributesOf(match[1] ?? "");
+    const item = found.get(attributes.get("data-id") ?? "");
+    if (!showable(item)) continue;
+    if (item.width >= WORDS_WIDTH) {
+      together.push({ attributes, ratio: ratioOf(item) });
+    } else {
+      close();
+      parts.push(placeholderOf(attributes));
+    }
+  }
+  close();
+  return parts.join("");
+}
+
+/**
+ * Pictures side by side, in rows. A picture's share of its row is its width over its height
+ * over the row's, so it's given sizes for that share.
+ */
+function inRows(pictures: readonly Placed[]): string {
+  const rows: string[] = [];
+  let start = 0;
+  for (const count of galleryRows(pictures.map((picture) => picture.ratio))) {
+    const row = pictures.slice(start, start + count);
+    start += count;
+    const sum = row.reduce((total, picture) => total + picture.ratio, 0);
+    const across = Math.min(ROW_WIDTH / 16, sum * TALLEST_ROW_REM) - ((count - 1) * ROW_GAP) / 16;
+    const placeholders = row.map(({ attributes, ratio }) => {
+      const share = ratio / sum;
+      const changed = new Map(attributes);
+      changed.set("data-size", "gallery");
+      changed.set(
+        "data-sizes",
+        `(min-width: 82rem) ${Math.ceil(across * share)}rem, (min-width: 46rem) ${Math.ceil(100 * share)}vw, 100vw`,
+      );
+      return placeholderOf(changed);
+    });
+    rows.push(
+      `<div class="t-gallery-row" style="--tend-row:${Math.round(sum * 10_000) / 10_000}">${placeholders.join("")}</div>`,
+    );
+  }
+  return `<div class="t-gallery">${rows.join("")}</div>`;
+}
+
+/** A placeholder again, from attributes that were read from one, so already escaped. */
+function placeholderOf(attributes: ReadonlyMap<string, string>): string {
+  const parts = [...attributes].map(([name, value]) => `${name}="${value}"`);
+  return `<tend-image ${parts.join(" ")}></tend-image>`;
+}
+
 export interface ResolveOptions {
   /** Put in front of every address, for feeds and other places that need full ones. */
   origin?: string;
@@ -104,12 +233,14 @@ export function resolveMediaPlaceholders(
       return width === undefined ? "" : `${origin}${variantUrl(item, width)}`;
     },
   );
-  return addressed.replace(MEDIA_PLACEHOLDER, (_, text: string) => {
+  const arranged = addressed.replace(GALLERY_PLACEHOLDER, (_, inner: string) =>
+    arrange(inner, found),
+  );
+  return arranged.replace(MEDIA_PLACEHOLDER, (_, text: string) => {
     const attributes = attributesOf(text);
     const item = found.get(attributes.get("data-id") ?? "");
-    if (item?.kind !== "image" || item.trashedAt !== null) return "";
+    if (!showable(item)) return "";
     const widths = mediaWidths(item);
-    if (widths.length === 0 || !item.width || !item.height) return "";
 
     const requested = attributes.get("data-size") ?? "normal";
     const size = requested === "logo" || requested in SIZES ? requested : "normal";
@@ -141,7 +272,9 @@ export function resolveMediaPlaceholders(
     const caption = attributes.get("data-caption") ?? "";
     const credit = item.credit ? `<span class="t-credit">${escapeHtml(item.credit)}</span>` : "";
     const words = [caption, credit].filter(Boolean).join(" ");
-    return `<figure class="t-image t-size-${size}">${image}${words ? `<figcaption>${words}</figcaption>` : ""}</figure>`;
+    // Beside others, its width over its height is what makes the row as tall as each other.
+    const shape = size === "gallery" ? ` style="--tend-ratio:${ratioOf(item)}"` : "";
+    return `<figure class="t-image t-size-${size}"${shape}>${image}${words ? `<figcaption>${words}</figcaption>` : ""}</figure>`;
   });
 }
 

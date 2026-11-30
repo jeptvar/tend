@@ -158,6 +158,10 @@ What people put on pages has stable classes to style: `.t-intro`, `.t-picture-te
 
 A Big intro's first picture is the photo it opens with. Meadow puts it beside the words in layout 1, and behind them in layout 2, under a veil of one colour thick enough to read the words on any photo.
 
+## Pictures
+
+A picture in a post or page is a `<figure class="t-image">`, with its width as `t-size-normal`, `t-size-wide` or `t-size-full`, and its caption in `<figcaption>`. Two or more at Normal width, one after another, come as a `.t-gallery`, in rows (`.t-gallery-row`) that Tend chooses so that each is about as tall as the next. One narrower than Meadow's column of words, 672 px, stays on its own. Each picture in one is `t-size-gallery`, with `--tend-ratio`, its width over its height, and each row has `--tend-row`, its pictures' added up. In a flex row, `flex: var(--tend-ratio) 1 0` makes them as tall as each other, uncropped. Their `sizes` are for their share of Meadow's wide column.
+
 ## Limits
 
 A page has half a second and 100 MB to be drawn in, and a template 1 MB to be. One that takes longer is tried once more, with two seconds, in case the computer was busy. Templates are read from the theme's own folder only.

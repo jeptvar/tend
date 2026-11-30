@@ -29,6 +29,8 @@ Drag a photo in, paste it, or choose **Image**. Tend makes the sizes each screen
 
 Point at a picture, or tap it, for its width, its description, another picture in its place, arrows that move it up or down, or to remove it. A picture in a section moves within that section. Its caption is under it.
 
+Two or more pictures at **Normal** width, one after another, sit side by side on your site, in rows as tall as each other, with nothing cut off. A phone shows them one under another. To give one a row of its own, make it **Wide** or **Full**. A small picture, narrower than the words, stays on its own at its own size. The editor shows them one under another as you write; **Preview** shows the rows.
+
 Describe each one, for people who can't see it. If it's only decoration, tick **Image is decorative**. Tend asks again before you publish if you missed one.
 
 Where a picture is cropped to fit, as on a card on the blog or behind a Big intro's words, the middle of it stays in sight. To keep another part in sight, open the picture in **Media** and click or tap that part, under **What stays in sight**. It changes everywhere the picture is used.

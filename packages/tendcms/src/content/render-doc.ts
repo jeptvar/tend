@@ -127,6 +127,39 @@ function imagePlaceholder(
   return `<tend-image ${parts.join(" ")}></tend-image>`;
 }
 
+type Picture = Extract<BlockNode, { type: "image" }>;
+
+/** A picture as wide as the words, which can sit beside others like it. */
+function atWordsWidth(block: BlockNode | undefined): block is Picture {
+  return (
+    block?.type === "image" &&
+    isMediaId(block.attrs?.mediaId) &&
+    pictureSize(block.attrs.size, undefined) === "normal"
+  );
+}
+
+/**
+ * The pictures as wide as the words from here on, one after another, and where the last one
+ * is. An empty line between two of them shows nothing, so it doesn't keep them apart.
+ */
+function picturesInARow(
+  blocks: readonly BlockNode[],
+  from: number,
+): { pictures: Picture[]; last: number } {
+  const pictures: Picture[] = [];
+  let last = from;
+  for (let at = from; at < blocks.length; at++) {
+    const block = blocks[at];
+    if (atWordsWidth(block)) {
+      pictures.push(block);
+      last = at;
+    } else if (block?.type !== "paragraph" || renderInline(block.content).text.trim() !== "") {
+      break;
+    }
+  }
+  return { pictures, last };
+}
+
 /** A cell's span, from a whole number that was checked when it was saved, and is again here. */
 function spanAttributes(cell: TableCell): string {
   const span = (name: string, value: unknown) =>
@@ -145,6 +178,8 @@ function renderBlocks(
   blocks: readonly BlockNode[] | undefined,
   out: RenderedDoc,
   section?: Within,
+  /** The document's own blocks, not ones inside a section, a list or a quote. */
+  top = false,
 ): void {
   const html: string[] = [];
   const text: string[] = [];
@@ -156,7 +191,9 @@ function renderBlocks(
     return inner.html;
   };
 
-  for (const block of blocks ?? []) {
+  const list = blocks ?? [];
+  for (let index = 0; index < list.length; index++) {
+    const block = list[index] as BlockNode;
     switch (block.type) {
       case "paragraph": {
         const inline = renderInline(block.content);
@@ -248,6 +285,17 @@ function renderBlocks(
       }
       case "image": {
         if (!isMediaId(block.attrs?.mediaId)) break;
+        // Two or more as wide as the words, one after another, are put together, for the
+        // theme to show side by side. Which rows they make depends on the pictures, so that's
+        // decided as the page is shown (site/placeholders.ts).
+        const row = top && atWordsWidth(block) ? picturesInARow(list, index) : undefined;
+        if (row && row.pictures.length > 1) {
+          const placeholders = row.pictures.map((each) => imagePlaceholder(each.attrs, undefined));
+          html.push(`<tend-gallery>${placeholders.join("")}</tend-gallery>`);
+          for (const each of row.pictures) if (each.attrs.caption) text.push(each.attrs.caption);
+          index = row.last;
+          break;
+        }
         html.push(imagePlaceholder(block.attrs, section));
         if (block.attrs.caption) text.push(block.attrs.caption);
         break;
@@ -282,13 +330,13 @@ function renderBlocks(
  * renderDoc's output changes for any document. Tend then renders every published version
  * again when it starts (content/rerender.ts), so the change, an escaping fix above all,
  * reaches pages that are already on the site. A test in content.test.ts fails until it's
- * raised.
+ * raised. 3: pictures as wide as the words, one after another, are put together.
  */
-export const RENDER_VERSION = 2;
+export const RENDER_VERSION = 3;
 
 export function renderDoc(doc: Doc): RenderedDoc {
   const out: RenderedDoc = { html: "", text: "" };
-  renderBlocks(doc.content, out);
+  renderBlocks(doc.content, out, undefined, true);
   return out;
 }
 

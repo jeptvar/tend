@@ -545,13 +545,19 @@ h5 {
   margin-inline: auto;
 }
 
-/* The opening words of a page whose sections follow straight on are part of its heading. */
-.t-page-head:has(+ .t-body > p:first-child + section) {
+/* The opening words of a page whose sections, or wide pictures, follow straight on are part of
+   its heading. */
+.t-page-head:has(+ .t-body > p:first-child + section),
+.t-article:not(.t-post)
+  > .t-page-head:has(+ .t-body > p:first-child + :is(.t-gallery, .t-size-wide, .t-size-full)) {
   padding-block-end: 1.25rem;
 }
 
 .t-lead,
-.t-body > p:first-child:has(+ section) {
+.t-body > p:first-child:has(+ section),
+.t-article:not(.t-post)
+  > .t-body
+  > p:first-child:has(+ :is(.t-gallery, .t-size-wide, .t-size-full)) {
   color: var(--tend-muted);
   font-size: clamp(1.1875rem, 1.05rem + 0.6vw, 1.4375rem);
   line-height: 1.5;
@@ -753,6 +759,44 @@ h5 {
 
 .t-credit {
   font-size: 0.9375rem;
+}
+
+/*
+ * Pictures as wide as the words, one after another, side by side across the wide column. Tend
+ * splits them into rows and gives each its width over its height, --tend-ratio, so growing by
+ * it makes the pictures in a row as tall as each other, uncropped. --tend-row, the row's
+ * ratios added up, keeps a row of tall ones from being taller than a window. As anywhere, a
+ * picture isn't stretched past the size it was made. A phone shows them one under another.
+ */
+.t-body > .t-gallery {
+  --tend-gallery-gap: clamp(0.75rem, 0.25rem + 1.25vw, 1.5rem);
+  display: grid;
+  grid-column: wide;
+  gap: var(--tend-gallery-gap);
+  margin-block: 1.5em 2.25em;
+}
+
+.t-gallery-row {
+  display: grid;
+  gap: var(--tend-gallery-gap);
+}
+
+.t-gallery .t-image {
+  margin: 0;
+}
+
+@media (min-width: 46rem) {
+  .t-gallery-row {
+    display: flex;
+    align-items: flex-start;
+    width: min(100%, var(--tend-row) * 38rem);
+    margin-inline: auto;
+  }
+
+  .t-gallery .t-image {
+    flex: var(--tend-ratio) 1 0;
+    min-width: 0;
+  }
 }
 
 /* Sections, right across the page, with their words as wide as the header's. */

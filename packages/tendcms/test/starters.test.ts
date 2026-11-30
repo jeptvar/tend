@@ -107,15 +107,19 @@ describe("a site set up from a starting point", () => {
     expect(home).toContain('href="/work"');
     expect(home).toContain("Show one piece here");
     expect(home).not.toContain("{picture");
+    // Work is one photo across the page, then three side by side, in one row.
     const work = await html(made, "/work");
-    expect(work.match(/<figure class="t-image/g)).toHaveLength(3);
+    expect(work.match(/<figure class="t-image/g)).toHaveLength(4);
+    expect(work).toContain('<figure class="t-image t-size-wide">');
+    expect(work.match(/<div class="t-gallery-row"/g)).toHaveLength(1);
+    expect(work.match(/<figure class="t-image t-size-gallery"/g)).toHaveLength(3);
     expect(work).toContain("<figcaption>White vase</figcaption>");
     expect(await html(made, "/about")).toContain("how you started");
     // Contact ends with the business details, which are filled in from Settings.
     expect(await html(made, "/contact")).toContain("To ask about a piece");
-    // Its three pictures are in Media once, however many times they're shown.
+    // Its four pictures are in Media once, however many times they're shown.
     const { media: list } = await (await owner.get("/api/admin/media")).json();
-    expect(list).toHaveLength(3);
+    expect(list).toHaveLength(4);
     // And the site menu has its pages, home first.
     const { entries } = await (await owner.get("/api/admin/entries?type=page")).json();
     expect(entries.map((entry: { slug: string }) => entry.slug).sort()).toEqual([

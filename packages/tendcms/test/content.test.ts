@@ -363,6 +363,9 @@ describe("rendering every kind of content", () => {
       content: [{ type: "paragraph", content: [text("Come by")] }],
     },
     picture("wide"),
+    picture("normal"),
+    { type: "paragraph" },
+    picture("normal"),
   );
 
   test("a change to what the renderer makes comes with a new RENDER_VERSION", () => {
@@ -377,8 +380,57 @@ describe("rendering every kind of content", () => {
       .update(made.text)
       .digest("hex")
       .slice(0, 16);
-    const madeBy: Record<number, string> = { 2: "bd601bc6c0b68c68" };
+    const madeBy: Record<number, string> = { 2: "bd601bc6c0b68c68", 3: "f355bdb1448f475b" };
     expect(fingerprint, `RENDER_VERSION is ${RENDER_VERSION}`).toBe(madeBy[RENDER_VERSION]);
+  });
+
+  test("pictures as wide as the words, one after another, are put together", () => {
+    const at = (n: number) => `0190b5d0-0000-7000-8000-00000000000${n}`;
+    const shown = (n: number, size = "normal") =>
+      `<tend-image data-id="${at(n)}" data-size="${size}"></tend-image>`;
+    const own = (n: number, size = "normal", caption?: string) => ({
+      type: "image",
+      attrs: { mediaId: at(n), size, ...(caption ? { caption } : {}) },
+    });
+    const { html, text: words } = renderDoc(
+      parseDoc(
+        inDoc(
+          // An empty line between two shows nothing, so it doesn't keep them apart.
+          own(1, "normal", "One"),
+          { type: "paragraph" },
+          own(2, "normal", "Two"),
+          // A wide one does, and so do words.
+          own(3, "wide"),
+          own(4),
+          { type: "paragraph", content: [text("Between")] },
+          own(5),
+          // In a section, the section decides.
+          {
+            type: "section",
+            attrs: { kind: "pictureText", preset: "1", tone: "none", align: "left" },
+            content: [own(6), own(7)],
+          },
+          own(8),
+          own(9),
+        ),
+        { allowSections: true },
+      ),
+    );
+    const captioned = (n: number, caption: string) =>
+      shown(n).replace("></", ` data-caption="${caption}"></`);
+    expect(html).toBe(
+      [
+        `<tend-gallery>${captioned(1, "One")}${captioned(2, "Two")}</tend-gallery>`,
+        shown(3, "wide"),
+        shown(4),
+        "<p>Between</p>",
+        shown(5),
+        `<section class="t-picture-text t-tone-none t-align-left" data-preset="1">${shown(6, "half")}\n${shown(7, "half")}</section>`,
+        `<tend-gallery>${shown(8)}${shown(9)}</tend-gallery>`,
+      ].join("\n"),
+    );
+    // Captions are still part of what the page says, in order.
+    expect(words).toBe("One\n\nTwo\n\nBetween");
   });
 
   test("each one comes out as the right safe HTML", () => {
