@@ -183,7 +183,7 @@ const SHARE_WIDTH = 1600;
  * accent that can be read on both of these can be read on every one made from it: the page,
  * Muted sections, and the cards the business details are on (test/meadow.test.ts).
  */
-const DARK_BACKGROUNDS = ["#161312", "#241f1e"];
+const DARK_BACKGROUNDS = ["#0d0e0e", "#262727"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** Networks named by Tend. Any other link is named after its site. */
 const SOCIAL_NAMES: Record<string, string> = {

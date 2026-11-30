@@ -21,5 +21,6 @@
   "contact": "Contacto",
   "call": "Llamar al {phone}",
   "hours": "Horario",
-  "closed": "Cerrado"
+  "closed": "Cerrado",
+  "business_none": "La dirección, el teléfono y el horario aparecerán aquí cuando se añadan en Ajustes."
 }

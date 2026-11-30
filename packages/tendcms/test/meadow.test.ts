@@ -258,6 +258,75 @@ describe("a homepage that opens with a Big intro", () => {
   });
 });
 
+describe("a page", () => {
+  /** What's on the band its title is on, and what its words start with. */
+  async function opening(made: MadeApp, path: string) {
+    const page = await html(made, path);
+    const head = page.match(/<div class="t-page-head">([\s\S]*?)<\/div>/)?.[1] ?? "";
+    const body = page.slice(page.indexOf('<div class="t-body">') + 20);
+    return { lead: head.match(/<p class="t-lead">([\s\S]*?)<\/p>/)?.[1], body };
+  }
+
+  test("has its opening words under its title when a section or wide pictures follow them", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made, { starter: "portfolio" });
+    // Before a wide picture, and before a section.
+    const work = await opening(made, "/work");
+    expect(work.lead).toContain("Your work, a photo at a time");
+    expect(work.body).toMatch(/^<figure class="t-image t-size-wide">/);
+    const contact = await opening(made, "/contact");
+    expect(contact.lead).toBe("To ask about a piece, or one made for you, get in touch.");
+    expect(contact.body).toMatch(/^<section class="t-contact /);
+    // A page that starts with a section has only its title there.
+    const about = await opening(made, "/about");
+    expect(about.lead).toBeUndefined();
+    expect(about.body).toMatch(/^<section class="t-picture-text /);
+
+    // With a link in them, which is still a link.
+    const id = await upload(owner);
+    const picture = { type: "image", attrs: { mediaId: id } };
+    const linked = {
+      type: "paragraph",
+      content: [
+        text("See "),
+        { ...text("the rest"), marks: [{ type: "link", attrs: { href: "/work" } }] },
+        text("."),
+      ],
+    };
+    const write = async (title: string, content: unknown[]) => {
+      const entry = await (await owner.post("/api/admin/entries", { type: "page" })).json();
+      const saved = await owner.patch(
+        `/api/admin/entries/${entry.id}`,
+        { title, doc: { type: "doc", content } },
+        { "If-Match": String(entry.rev) },
+      );
+      const published = await owner.post(
+        `/api/admin/entries/${entry.id}/publish`,
+        {},
+        { "If-Match": String((await saved.json()).rev) },
+      );
+      expect(published.status).toBe(200);
+      return (await published.json()).url as string;
+    };
+    const wide = { type: "image", attrs: { mediaId: id, size: "wide" } };
+    const linking = await opening(made, await write("Linking", [linked, wide]));
+    expect(linking.lead).toBe('See <a href="/work">the rest</a>.');
+    expect(linking.body).toMatch(/^<figure class="t-image t-size-wide">/);
+    // Words that lead into more words, or into pictures as wide as they are, stay words: two
+    // of those are side by side only if both are there, and big enough, when the page is shown.
+    for (const [name, content] of Object.entries({
+      Words: [paragraph("One."), paragraph("Two.")],
+      Narrow: [paragraph("One."), picture],
+      Pair: [paragraph("One."), picture, picture],
+      Alone: [paragraph("One.")],
+    })) {
+      const plain = await opening(made, await write(name, content));
+      expect(plain.lead).toBeUndefined();
+      expect(plain.body).toMatch(/^<p>One\.<\/p>/);
+    }
+  });
+});
+
 describe("a post", () => {
   async function publishPost(owner: Client, fields: object) {
     const made = await (await owner.post("/api/admin/entries", { type: "post" })).json();
@@ -346,6 +415,30 @@ describe("its header and footer", () => {
     }
     // One Tend has no sign for has its name alone.
     expect(list).toMatch(/href="https:\/\/ko-fi\.com\/rise"[^>]*>ko-fi\.com<\/a>/);
+  });
+
+  test("the footer has the pages the menu at the top has, until it has links of its own", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made, { starter: "portfolio" });
+    const links = async () => {
+      const page = await html(made, "/");
+      const footer = page.slice(page.indexOf("<footer"));
+      const list = footer.match(/<ul class="t-footer-menu">([\s\S]*?)<\/ul>/)?.[1] ?? "";
+      return [...list.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(([, href, name]) => [
+        href,
+        name,
+      ]);
+    };
+    expect(await links()).toEqual([
+      ["/about", "About"],
+      ["/contact", "Contact"],
+      ["/work", "Work"],
+    ]);
+    const saved = await owner.put("/api/admin/menus/footer", {
+      items: [{ id: "a", label: "Ask", target: { type: "url", url: "/contact" }, children: [] }],
+    });
+    expect(saved.status).toBe(200);
+    expect(await links()).toEqual([["/contact", "Ask"]]);
   });
 });
 

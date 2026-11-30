@@ -21,5 +21,6 @@
   "contact": "Contatti",
   "call": "Chiama {phone}",
   "hours": "Orari",
-  "closed": "Chiuso"
+  "closed": "Chiuso",
+  "business_none": "Indirizzo, telefono e orari compariranno qui una volta aggiunti nelle Impostazioni."
 }

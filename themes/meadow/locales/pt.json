@@ -21,5 +21,6 @@
   "contact": "Contacto",
   "call": "Ligar para {phone}",
   "hours": "Horário",
-  "closed": "Fechado"
+  "closed": "Fechado",
+  "business_none": "A morada, o telefone e o horário aparecem aqui assim que forem adicionados nas Definições."
 }

@@ -43,22 +43,23 @@
   --tend-space: clamp(3.5rem, 2rem + 6vw, 7rem);
 }
 
+/* In the dark the page isn't grey: it's a deep shade of the accent, as the footer is in the light. */
 @media (prefers-color-scheme: dark) {
   :root {
     --tend-accent: #7fd3a8;
-    --tend-paper: color-mix(in oklab, var(--tend-accent) 4%, #121010);
-    --tend-card: color-mix(in oklab, var(--tend-accent) 6%, #1b1817);
-    --tend-tint: color-mix(in oklab, var(--tend-accent) 6%, #181514);
-    --tend-tint-strong: color-mix(in oklab, var(--tend-accent) 14%, #1b1716);
+    --tend-paper: color-mix(in oklab, var(--tend-accent) 7%, #0d0e0e);
+    --tend-card: color-mix(in oklab, var(--tend-accent) 9%, #171818);
+    --tend-tint: color-mix(in oklab, var(--tend-accent) 11%, #121313);
+    --tend-tint-strong: color-mix(in oklab, var(--tend-accent) 20%, #171818);
     --tend-ink: color-mix(in oklab, var(--tend-accent) 8%, #f5f1ec);
     --tend-muted: color-mix(in oklab, var(--tend-accent) 20%, #a9a29b);
-    --tend-line: color-mix(in oklab, var(--tend-accent) 16%, #302b28);
+    --tend-line: color-mix(in oklab, var(--tend-accent) 20%, #2a2c2b);
     --tend-link: var(--tend-accent);
     --tend-on-accent: #15110e;
     --tend-band: color-mix(in oklab, var(--tend-accent) 30%, #171210);
     --tend-on-band: #fbf6f0;
     --tend-band-button: #1b1512;
-    --tend-foot: color-mix(in oklab, var(--tend-accent) 7%, #0c0a09);
+    --tend-foot: color-mix(in oklab, var(--tend-accent) 5%, #060707);
     --tend-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 14px 40px -18px rgb(0 0 0 / 70%);
   }
 }
@@ -142,7 +143,11 @@ h5 {
 }
 
 .t-main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  /* How far what follows a page's title lies over the band it's on. */
+  --t-over: clamp(2.5rem, 7vw, 5.5rem);
 }
 
 .t-skip {
@@ -188,11 +193,7 @@ h5 {
   stroke-linejoin: round;
 }
 
-/* Header */
-
-.t-header {
-  border-block-end: 1px solid var(--tend-line);
-}
+/* Header: on the page's own colour, with no line under it. What starts a page is right below. */
 
 .t-header-inner {
   display: flex;
@@ -532,11 +533,28 @@ h5 {
   }
 }
 
-/* A page: its words in a column down the middle, its sections right across. */
+/*
+ * What a page opens with, unless it's a Big intro: its title on a band of the softer colour,
+ * right across, with light in the accent's colours as a Big intro has without a photo. What
+ * comes straight after, the newest post, a post's picture or a wide one, lies over the band's
+ * edge by --t-over, so the page has a front and a back.
+ */
 
 .t-page-head {
-  padding: clamp(2.5rem, 1.75rem + 4vw, 5.5rem) var(--tend-gutter)
-    clamp(1.75rem, 1.25rem + 2vw, 3.5rem);
+  --t-foot: clamp(2.5rem, 1.75rem + 3.5vw, 5rem);
+  padding: clamp(3rem, 2rem + 5vw, 6rem) var(--tend-gutter) var(--t-foot);
+  background:
+    radial-gradient(
+      50rem 32rem at 92% -8%,
+      color-mix(in oklab, var(--tend-accent) 20%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      44rem 30rem at -6% 108%,
+      color-mix(in oklab, var(--tend-accent) 14%, transparent),
+      transparent 70%
+    ),
+    var(--tend-tint);
   text-align: center;
 }
 
@@ -545,28 +563,76 @@ h5 {
   margin-inline: auto;
 }
 
-/* The opening words of a page whose sections, or wide pictures, follow straight on are part of
-   its heading. */
-.t-page-head:has(+ .t-body > p:first-child + section),
-.t-article:not(.t-post)
-  > .t-page-head:has(+ .t-body > p:first-child + :is(.t-gallery, .t-size-wide, .t-size-full)) {
-  padding-block-end: 1.25rem;
-}
-
-.t-lead,
-.t-body > p:first-child:has(+ section),
-.t-article:not(.t-post)
-  > .t-body
-  > p:first-child:has(+ :is(.t-gallery, .t-size-wide, .t-size-full)) {
+.t-lead {
+  max-width: 40rem;
+  margin: 1.25rem auto 0;
   color: var(--tend-muted);
   font-size: clamp(1.1875rem, 1.05rem + 0.6vw, 1.4375rem);
   line-height: 1.5;
   text-align: center;
 }
 
-.t-lead {
-  max-width: 40rem;
-  margin: 1.25rem auto 0;
+.t-page-head:has(
+  + .t-wrap > .t-card-featured:first-child,
+  + .t-cover,
+  + .t-body > :is(.t-size-wide, .t-gallery):first-child
+) {
+  padding-block-end: calc(var(--t-foot) + var(--t-over));
+}
+
+.t-page-head + .t-wrap > .t-card-featured:first-child,
+.t-page-head + .t-cover,
+.t-page-head + .t-body > :is(.t-size-wide, .t-gallery):first-child {
+  position: relative;
+  margin-block-start: calc(-1 * var(--t-over));
+}
+
+/* A page that's only its title, where nothing is at an address or a site has nothing on it yet:
+   the band reaches the footer, with the words in the middle of it. */
+.t-main > .t-page-head:only-child,
+.t-home:has(> .t-body:empty) > .t-page-head {
+  display: grid;
+  flex: 1;
+  align-content: center;
+}
+
+.t-home:has(> .t-body:empty) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.t-home > .t-body:empty {
+  display: none;
+}
+
+/* Anything else has room after the band, but a section or a full-width picture starts at it. */
+.t-page-head + .t-wrap:not(:has(> .t-card-featured:first-child)),
+.t-page-head
+  + .t-body:not(
+    :has(> :is(section, .t-glance, .t-size-full, .t-size-wide, .t-gallery):first-child)
+  ) {
+  padding-block-start: clamp(2.5rem, 5vw, 4rem);
+}
+
+.t-page-head + .t-body > .t-size-full:first-child {
+  margin-block-start: 0;
+}
+
+/* A softer section straight after the band is part of it: it has no gap of its own above, and
+   the band no light at its foot, which would end where the section starts. */
+.t-page-head + .t-body > .t-tone-muted:first-child:not(.t-intro) {
+  padding-block-start: 0;
+}
+
+.t-page-head:has(+ .t-body > .t-tone-muted:first-child:not(.t-intro)) {
+  background:
+    radial-gradient(
+      50rem 32rem at 92% -8%,
+      color-mix(in oklab, var(--tend-accent) 20%, transparent),
+      transparent 70%
+    ),
+    var(--tend-tint);
 }
 
 .t-body {
@@ -598,10 +664,6 @@ h5 {
 
 .t-body > :first-child:not(section) {
   margin-block-start: 0;
-}
-
-.t-body > p:first-child:has(+ section) {
-  margin-block-end: clamp(2.25rem, 5vw, 4rem);
 }
 
 .t-body > :last-child:not(section) {
@@ -1191,6 +1253,7 @@ h5 {
 
 .t-picture-text > .t-image img {
   width: 100%;
+  box-shadow: var(--tend-shadow);
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
@@ -1442,6 +1505,7 @@ h5 {
   border: 1px solid var(--tend-line);
   border-radius: var(--tend-radius);
   background: var(--tend-card);
+  box-shadow: 0 1px 2px rgb(40 25 10 / 4%);
 }
 
 .t-card-picture {
@@ -1489,15 +1553,19 @@ h5 {
   box-shadow: var(--tend-shadow);
 }
 
+/* A date, or what something is: small capitals, so it reads as a label and not as words. */
 .t-meta {
   margin: 1.125rem 0 0.375rem;
   color: var(--tend-muted);
-  font-size: 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .t-card .t-meta {
-  margin: 0 0 0.5rem;
-  font-size: 0.9375rem;
+  margin: 0 0 0.625rem;
+  font-size: 0.75rem;
 }
 
 .t-card-title {
@@ -1562,9 +1630,10 @@ h5 {
   }
 }
 
-/* The newest, across the page. */
+/* The newest, across the page, lying over the edge of the band the title is on. */
 .t-card-featured {
   margin-block-end: clamp(1.25rem, 2.5vw, 2rem);
+  box-shadow: var(--tend-shadow);
 }
 
 .t-card-featured .t-card-title {
@@ -1612,15 +1681,17 @@ h5 {
   margin-block-start: 0;
 }
 
-/* The newest, without a photo: a lead story in big type, the accent's light in its corner. */
+/* The newest, without a photo: a lead story in big type, the accent's light in its corner.
+   It lies on the band, which is the softer colour already, so it's a card like the others. */
 .t-card-featured.t-card-words {
+  border-color: var(--tend-line);
   background:
     radial-gradient(
       90% 120% at 100% 0%,
-      color-mix(in oklab, var(--tend-accent) 12%, transparent),
+      color-mix(in oklab, var(--tend-accent) 10%, transparent),
       transparent 70%
     ),
-    var(--tend-tint);
+    var(--tend-card);
 }
 
 .t-card-featured.t-card-words .t-card-text {
@@ -1677,8 +1748,7 @@ h5 {
 /* One post */
 
 .t-page-head .t-meta {
-  margin: 0 auto 0.875rem;
-  font-size: 1.0625rem;
+  margin: 0 auto 1rem;
 }
 
 .t-page-head .t-meta a {
@@ -1699,6 +1769,7 @@ h5 {
   display: block;
   width: 100%;
   border-radius: calc(var(--tend-radius) + 0.25rem);
+  box-shadow: var(--tend-shadow);
   aspect-ratio: 2 / 1;
   object-fit: cover;
 }
@@ -1800,13 +1871,14 @@ h5 {
   min-height: 2.75rem;
 }
 
-/* Footer */
+/* Footer: the accent's deepest shade, light and dark, so every page ends on something. */
 
 .t-footer {
-  padding-block: clamp(2.5rem, 2rem + 2vw, 3.5rem) 1.75rem;
-  border-block-start: 1px solid var(--tend-line);
-  background: var(--tend-tint);
-  color: var(--tend-ink);
+  --t-quiet: color-mix(in oklab, var(--tend-on-foot) 72%, var(--tend-foot));
+  --t-rule: color-mix(in oklab, var(--tend-on-foot) 16%, var(--tend-foot));
+  padding-block: clamp(3rem, 2.25rem + 3vw, 4.5rem) 2rem;
+  background: var(--tend-foot);
+  color: var(--tend-on-foot);
   font-size: 1rem;
 }
 
@@ -1814,20 +1886,27 @@ h5 {
   color: inherit;
 }
 
+.t-footer :focus-visible {
+  outline-color: var(--tend-on-foot);
+}
+
+/* The name takes the room that's left, and the links and details gather on the other side. */
 .t-footer-inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
-  gap: 2.5rem 3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5rem clamp(2.5rem, 6vw, 5rem);
+}
+
+.t-footer-brand {
+  flex: 1 1 16rem;
+}
+
+.t-footer-inner > :is(nav, .t-footer-business, .t-footer-hours) {
+  min-width: min(9rem, 100%);
 }
 
 .t-footer p {
   margin: 0 0 0.25em;
-}
-
-@media (min-width: 40rem) {
-  .t-footer-brand {
-    grid-column: span 2;
-  }
 }
 
 .t-footer .t-footer-name {
@@ -1841,7 +1920,7 @@ h5 {
 
 .t-footer-tagline {
   max-width: 24rem;
-  color: var(--tend-muted);
+  color: var(--t-quiet);
 }
 
 .t-footer .t-footer-title {
@@ -1856,11 +1935,29 @@ h5 {
   list-style: none;
 }
 
+/* Up to four links to a column, so a long list doesn't make a tall footer. */
+.t-footer-menu {
+  display: grid;
+  grid-template-rows: repeat(4, auto);
+  grid-auto-flow: column;
+  column-gap: 2.5rem;
+}
+
 .t-footer-menu a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+  font-weight: 500;
+  text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+.t-footer-menu a:hover {
+  text-decoration: underline;
+}
+
+.t-footer :is(.t-footer-business, .t-footer-hours) p:not(.t-footer-title) {
+  color: var(--t-quiet);
 }
 
 .t-footer-business a {
@@ -1884,9 +1981,8 @@ h5 {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding-inline: 0.6875rem;
-  border: 1px solid var(--tend-line);
+  border: 1px solid color-mix(in oklab, var(--tend-on-foot) 32%, var(--tend-foot));
   border-radius: 999px;
-  background: var(--tend-card);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -1896,11 +1992,11 @@ h5 {
 }
 
 .t-footer .t-footer-text {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   margin-block-start: 0.5rem;
   padding-block-start: 1.5rem;
-  border-block-start: 1px solid var(--tend-line);
-  color: var(--tend-muted);
+  border-block-start: 1px solid var(--t-rule);
+  color: var(--t-quiet);
   font-size: 0.9375rem;
 }
 

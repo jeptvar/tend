@@ -340,12 +340,12 @@ describe("site-4: a changed accent in dark mode", () => {
     expect(readableOn("#1f6f4a", ["#ffffff"])).toBe("#1f6f4a");
   });
 
-  test("links in the Contact page's Muted section are readable in dark mode", async () => {
+  test("links in the homepage's Muted section are readable in dark mode", async () => {
     const made = await makeApp();
     const owner = await setUp(made, { starter: "business" });
     const current = await (await owner.get("/api/admin/design")).json();
     await design(owner, { theme: { ...current.value.theme, accent: "#1d4ed8" } });
-    const { html } = await page(made, "/contact");
+    const { html } = await page(made, "/");
     expect(html).toContain("t-tone-muted");
     const dark = html.match(
       /prefers-color-scheme: dark\)\s*\{\s*:root\s*\{\s*--tend-accent:\s*(#[0-9a-f]{6})/,

@@ -604,7 +604,12 @@ test.describe("the site menu", () => {
             for (const width of WIDTHS) {
               await page.setViewportSize({ width, height: 700 });
               const name = `${header} header, ${where}, at ${width} px`;
-              await expect(page.getByRole("link", { name: "Gift cards" }), name).toBeVisible();
+              await expect(
+                page
+                  .getByRole("navigation", { name: "Main" })
+                  .getByRole("link", { name: "Gift cards" }),
+                name,
+              ).toBeVisible();
               expectOnScreen(await openLists(page), name);
             }
           }

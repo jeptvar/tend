@@ -101,7 +101,9 @@ test.describe("writing", () => {
     await expect(visitor.getByRole("heading", { name: "Sourdough is back" })).toBeVisible();
     await expect(visitor.getByText("Come early <b>please</b>.")).toBeVisible();
     await visitor.goto(`${signedIn.base}/`);
-    await expect(visitor.getByRole("link", { name: "Blog" })).toBeVisible();
+    await expect(
+      visitor.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Blog" }),
+    ).toBeVisible();
   });
 
   test("Write another starts a fresh one", async ({ page, signedIn }) => {

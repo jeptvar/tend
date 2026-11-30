@@ -172,15 +172,6 @@
                     "text": "Come by"
                   }
                 ]
-              },
-              {
-                "type": "paragraph",
-                "content": [
-                  {
-                    "type": "text",
-                    "text": "Your address, phone and opening hours show here once you add them in Settings."
-                  }
-                ]
               }
             ]
           }

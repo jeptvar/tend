@@ -607,7 +607,7 @@
   "menu.main": "Main",
   "menu.footer": "Footer",
   "menu.automatic": "For now, this menu has every published page, plus Blog once you have posts. Change anything and save, and it becomes yours to arrange.",
-  "menu.footerEmpty": "Nothing in the footer menu yet. Add links like Privacy or Contact.",
+  "menu.footerEmpty": "For now, the bottom of every page has the same links as the top. Add links here, like Privacy or Contact, and it has those instead.",
   "menu.empty": "No links in this menu.",
   "menu.goesTo": "Goes to {address}",
   "menu.notShown": "Not on your site right now, so visitors don't see this link.",

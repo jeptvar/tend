@@ -21,5 +21,6 @@
   "contact": "Kontakt",
   "call": "{phone} anrufen",
   "hours": "Öffnungszeiten",
-  "closed": "Geschlossen"
+  "closed": "Geschlossen",
+  "business_none": "Adresse, Telefon und Öffnungszeiten erscheinen hier, sobald sie in den Einstellungen eingetragen sind."
 }

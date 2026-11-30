@@ -21,5 +21,6 @@
   "contact": "Contact",
   "call": "Call {phone}",
   "hours": "Opening hours",
-  "closed": "Closed"
+  "closed": "Closed",
+  "business_none": "Your address, phone and opening hours show here once you add them in Settings."
 }

@@ -44,15 +44,31 @@ async function publishPost(
 describe("starting points", () => {
   test("Business gets a homepage and a contact page, already published", async () => {
     const made = await makeApp();
-    await setUp(made, { starter: "business" });
+    const owner = await setUp(made, { starter: "business" });
     const home = await (await made.app.request("/")).text();
     expect(home).toContain("Rise Bakery");
     expect(home).toContain("This is your homepage");
     expect(home).toContain('href="/contact"');
     const contact = await made.app.request("/contact");
     expect(contact.status).toBe(200);
-    // Until the details are in Settings, its section says that's where they come from.
+    // Until the details are in Settings, its section says that's where they come from, and
+    // so does the homepage's. With details, neither says it any more.
     expect(await contact.text()).toContain("once you add them in Settings");
+    expect(home).toContain("once you add them in Settings");
+    const saved = await owner.put("/api/admin/settings/business", {
+      address: null,
+      phone: "+1 555 010 0200",
+      email: null,
+      mapUrl: null,
+      hours: null,
+      hoursNote: null,
+    });
+    expect(saved.status).toBe(200);
+    for (const path of ["/", "/contact"]) {
+      const page = await (await made.app.request(path)).text();
+      expect(page, path).toContain("+1 555 010 0200");
+      expect(page, path).not.toContain("once you add them in Settings");
+    }
   });
 
   test("Blog gets a welcome post, with the newest posts on the homepage", async () => {

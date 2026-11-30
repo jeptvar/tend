@@ -88,7 +88,7 @@ Everywhere, in partials too:
 | `site` | `name`, `tagline`, `url`, `locale`, `logo`, `icon`, `footer_text`, `social` (each with `network`, `name`, `url`), `business`, `has_posts` |
 | `site.business` | `address_lines`, `phone`, `phone_href`, `email`, `email_href`, `map_url`, `hours`, `hours_summary`, `hours_note`, `has_any` |
 | `design` | What was chosen for each setting. `accent_dark` is a changed accent for dark mode. |
-| `menus` | `menus.main` and `menus.footer`: each link has `title`, `url` and `children` |
+| `menus` | `menus.main` and `menus.footer`: each link has `title`, `url` and `children`. Meadow's footer shows `menus.main` while `menus.footer` is empty. |
 | `request.path` | The page's address |
 
 And each template its own:
@@ -101,7 +101,7 @@ And each template its own:
 
 `html` is the only thing that's safe to write as it is: `{{ post.html | raw }}`. Everything else is escaped for you.
 
-On pages, use Meadow's `page-text` partial, which fills in Contact & hours: `{% render "page-text", html: page.html, business: site.business %}`.
+On pages, use Meadow's `page-text` partial, which fills in Contact & hours: `{% render "page-text", html: page.html, business: site.business %}`. Where a section has no details to show yet, it says they come from Settings (`business_none` in the theme's words), and stops saying so once there are some.
 
 ## Tags
 
@@ -157,6 +157,10 @@ Meadow's are **Fraunces** (Classic) and **Nunito** (Friendly), both under the SI
 What people put on pages has stable classes to style: `.t-intro`, `.t-picture-text` and `.t-contact`, with the background (`.t-tone-none`, `.t-tone-muted`, `.t-tone-accent`) and the alignment as classes on them, and the layout as `data-preset`. Meadow's `theme.css` shows them all.
 
 A Big intro's first picture is the photo it opens with. Meadow puts it beside the words in layout 1, and behind them in layout 2, under a veil of one colour thick enough to read the words on any photo.
+
+## How a page opens
+
+Meadow's `page`, `post`, `blog` and `tag` templates open with `.t-page-head`: the title on a band, with `.t-lead` under it for words that go with it. Its `page` template moves a page's first paragraph there when a section or a Wide or Full picture follows it straight on: `page.html` is one string, so it's cut at the first `</p>`. What follows the band lies over its edge by `--t-over`.
 
 ## Pictures
 

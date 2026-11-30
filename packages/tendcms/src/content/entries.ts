@@ -1770,7 +1770,11 @@ export interface StarterEntry {
   contact?: boolean;
 }
 
-/** Creates a starting point's example content, already published. Part of setup's transaction. */
+/**
+ * A page that ends with a Contact & hours section. It's on the page's own colour, because the
+ * band the page's title is on, right above it, is the softer one. Until there are details in
+ * Settings, the theme says that's where they come from.
+ */
 function withContactSection(doc: Doc, contact: boolean | undefined): Doc {
   if (!contact) return doc;
   return {
@@ -1779,18 +1783,9 @@ function withContactSection(doc: Doc, contact: boolean | undefined): Doc {
       ...doc.content,
       {
         type: "section",
-        attrs: { kind: "contact", preset: "1", tone: "muted", align: "left" },
+        attrs: { kind: "contact", preset: "1", tone: "none", align: "left" },
         content: [
           { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Visit us" }] },
-          {
-            type: "paragraph",
-            content: [
-              {
-                type: "text",
-                text: "Your address, phone and opening hours show here once you add them in Settings.",
-              },
-            ],
-          },
         ],
       },
     ],

@@ -21,5 +21,6 @@
   "contact": "Contact",
   "call": "Bel {phone}",
   "hours": "Openingstijden",
-  "closed": "Gesloten"
+  "closed": "Gesloten",
+  "business_none": "Adres, telefoon en openingstijden staan hier zodra ze bij Instellingen zijn toegevoegd."
 }

@@ -37,12 +37,34 @@ async function setEmail(page: Page, site: Site): Promise<void> {
   expect(reply.status()).toBe(200);
 }
 
+/** Gives the Contact page's details a Soft background, as its owner can in the editor. */
+async function softContact(page: Page, site: Site): Promise<void> {
+  const listed = await page.request.get(`${site.base}/api/admin/entries?type=page`);
+  const { entries } = (await listed.json()) as { entries: { id: string; slug: string }[] };
+  const address = `${site.base}/api/admin/entries/${entries.find(({ slug }) => slug === "contact")?.id}`;
+  const current = await (await page.request.get(address)).json();
+  const content = (current.data.doc.content as { type: string; attrs: object }[]).map((block) =>
+    block.type === "section" ? { ...block, attrs: { ...block.attrs, tone: "muted" } } : block,
+  );
+  const saved = await page.request.patch(address, {
+    headers: { "If-Match": String(current.rev) },
+    data: { doc: { type: "doc", content } },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const published = await page.request.post(`${address}/publish`, {
+    headers: { "If-Match": String((await saved.json()).rev) },
+    data: {},
+  });
+  expect(published.ok(), await published.text()).toBe(true);
+}
+
 test.describe("the accent colour on the Design screen", () => {
   test("a colour that only just reads on white is fixed for Soft sections too", async ({
     page,
     signedIn,
   }) => {
     await setEmail(page, signedIn);
+    await softContact(page, signedIn);
     await page.goto(`${signedIn.base}/admin/design`);
     const accent = page.getByRole("textbox", { name: "Accent colour", exact: true });
     // 4.70:1 on white, 4.19:1 on a Soft section's grey.
@@ -65,7 +87,7 @@ test.describe("the accent colour on the Design screen", () => {
     await page.getByRole("button", { name: "Save design" }).click();
     await expect(page.getByText("Design saved.")).toBeVisible();
 
-    // On the site, the Contact page's details sit in a section with a Soft background.
+    // On the site, the Contact page's details now sit in a section with a Soft background.
     const visitor = await page.context().newPage();
     await visitor.goto(`${signedIn.base}/contact`);
     const email = visitor.locator(".t-tone-muted").getByRole("link", { name: "hello@example.com" });
