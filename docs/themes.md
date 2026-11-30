@@ -96,7 +96,7 @@ And each template its own:
 | Template | |
 |---|---|
 | `home` | `page`, if there's a homepage, or else `posts` and `pagination` |
-| `page`, `post` | `page` or `post`: `title`, `html`, `summary`, `url`, `published_at`, `updated_at`, `image`, `tags` (each with `name`, `url`), `seo` |
+| `page`, `post` | `page` or `post`: `title`, `html`, `summary`, `url`, `published_at`, `updated_at`, `image`, `tags` (each with `name`, `url`), `seo`. A post's page also has `more_posts`: up to three of the newest other posts, like those in `posts`. |
 | `blog`, `tag` | `posts` and `pagination` (`page`, `page_count`, `newer_url`, `older_url`). `tag` has `name`, `url` and `description`. |
 
 `html` is the only thing that's safe to write as it is: `{{ post.html | raw }}`. Everything else is escaped for you.

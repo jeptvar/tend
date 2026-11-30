@@ -49,7 +49,10 @@ describe("starting points", () => {
     expect(home).toContain("Rise Bakery");
     expect(home).toContain("This is your homepage");
     expect(home).toContain('href="/contact"');
-    expect((await made.app.request("/contact")).status).toBe(200);
+    const contact = await made.app.request("/contact");
+    expect(contact.status).toBe(200);
+    // Until the details are in Settings, its section says that's where they come from.
+    expect(await contact.text()).toContain("once you add them in Settings");
   });
 
   test("Blog gets a welcome post, with the newest posts on the homepage", async () => {
@@ -244,6 +247,31 @@ describe("public pages", () => {
     expect(second).toContain('href="/blog"');
     expect((await made.app.request("/blog?page=3")).status).toBe(404);
     expect((await made.app.request("/blog?page=abc")).status).toBe(200);
+  });
+
+  test("a post's page ends with the newest of the others, never itself", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made);
+    const urls: string[] = [];
+    for (let i = 1; i <= 5; i++) {
+      made.clock.time += 1000;
+      urls.push((await publishPost(owner, `Post ${i}`)).url);
+    }
+    const suggested = async (url: string) => {
+      const page = await (await made.app.request(url)).text();
+      const more = page.slice(page.indexOf('class="t-wrap t-more"'));
+      return [...more.matchAll(/class="t-card-title"><a href="([^"]+)">/g)].map((each) => each[1]);
+    };
+    // The newest three besides it, newest first.
+    expect(await suggested(urls[3] as string)).toEqual([urls[4], urls[2], urls[1]]);
+    expect(await suggested(urls[0] as string)).toEqual([urls[4], urls[3], urls[2]]);
+
+    const alone = await makeApp();
+    const writer = await setUp(alone);
+    const only = await publishPost(writer, "Only one");
+    const page = await (await alone.app.request(only.url)).text();
+    expect(page).not.toContain("t-card-title");
+    expect(page).toContain('href="/blog">All posts</a>');
   });
 
   test("the menu follows what's published", async () => {

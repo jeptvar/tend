@@ -6,7 +6,7 @@
 
 The accent colour makes all the others: softer backgrounds, links, buttons and the bottom of the page. With **Clean** fonts, your site uses the ones on each visitor's device, Windows 11's newer one where it's there. **Classic** and **Friendly** come with Tend, and your site sends them itself.
 
-On a blog's homepage, and on **Blog**, the newest post is across the top and the rest are cards of one size. A post without a photo has the first letter of its title, in the accent colour, where its photo would be.
+On a blog's homepage, and on **Blog**, the newest post is across the top and the rest are cards. A post without a photo is its words, set larger on a soft background. Each post ends with three of the newest others, and a link to them all.
 
 If a colour is hard to read where links are, Tend says so and suggests one close to it.
 

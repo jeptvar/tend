@@ -290,9 +290,12 @@ describe("a post", () => {
     });
     const once = await html(made, inside);
     expect(once).not.toContain("t-img-cover");
-    expect(once.match(/<img /g)).toHaveLength(1);
-    // And leads back to the others.
-    expect(shown).toContain('href="/blog">More posts</a>');
+    const post = once.slice(once.indexOf("<article"), once.indexOf("</article>"));
+    expect(post.match(/<img /g)).toHaveLength(1);
+    // And leads on to the others: the newest, then all of them.
+    expect(once).toContain(`<h3 class="t-card-title"><a href="${chosen}">Rye</a></h3>`);
+    expect(once).toContain('<a class="t-more-all" href="/blog">All posts<svg');
+    expect(shown).toContain('href="/blog">All posts</a>');
   });
 });
 

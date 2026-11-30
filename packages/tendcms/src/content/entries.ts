@@ -1782,6 +1782,15 @@ function withContactSection(doc: Doc, contact: boolean | undefined): Doc {
         attrs: { kind: "contact", preset: "1", tone: "muted", align: "left" },
         content: [
           { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Visit us" }] },
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: "Your address, phone and opening hours show here once you add them in Settings.",
+              },
+            ],
+          },
         ],
       },
     ],

@@ -150,6 +150,8 @@ export interface PreviewInput {
 }
 
 const POSTS_PER_PAGE = 10;
+/** How many other posts a post's page suggests reading next. */
+const MORE_POSTS = 3;
 /** Above anything a theme draws, in the site's own green, readable anywhere. */
 const PREVIEW_NOTE_STYLE =
   "position:relative;z-index:2147483647;margin:0;padding:10px 16px;background:#14432f;color:#fff;font:500 15px/1.4 system-ui,sans-serif;text-align:center";
@@ -749,6 +751,18 @@ export function createSite(options: SiteOptions): Site {
     };
   }
 
+  /**
+   * The newest posts besides this one, to read next. Any publishing empties the cache, so a
+   * stored post's page never suggests one that's gone or misses one that's new.
+   */
+  async function morePosts(id: string) {
+    const newest = await listLivePosts(orm, { offset: 0, limit: MORE_POSTS + 1 });
+    return newest
+      .filter((post) => post.id !== id)
+      .slice(0, MORE_POSTS)
+      .map((post) => summaryJson(post));
+  }
+
   function websiteData(c: Context | undefined): object {
     return {
       "@context": "https://schema.org",
@@ -840,7 +854,8 @@ export function createSite(options: SiteOptions): Site {
     await loadSite();
     const tags = type === "post" ? (await liveTagsFor(orm, [entry.id])).get(entry.id) : undefined;
     const base = await pageBase(c, entryFacts(entry));
-    const html = await renderTemplate(type, base, { [type]: liveJson(entry, tags) });
+    const more = type === "post" ? { more_posts: await morePosts(entry.id) } : {};
+    const html = await renderTemplate(type, base, { [type]: liveJson(entry, tags), ...more });
     return { status: 200, html };
   }
 

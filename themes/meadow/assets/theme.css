@@ -1223,6 +1223,12 @@ h5 {
   margin-inline: auto;
 }
 
+/* Until there are details to show, its words get a column of their own, as a Picture and text
+   section's do without a picture, rather than leaving half the width empty. */
+.t-contact:not(:has(> .t-business)) {
+  padding-inline: max(var(--tend-gutter), (100% - var(--tend-text)) / 2);
+}
+
 .t-business {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
@@ -1450,34 +1456,34 @@ h5 {
   font-size: 0.9375rem;
 }
 
-.t-card h2 {
+.t-card-title {
   font-size: clamp(1.3125rem, 1.2rem + 0.5vw, 1.5625rem);
   line-height: 1.2;
 }
 
-.t-card h2 a {
+.t-card-title a {
   color: inherit;
   text-decoration: none;
 }
 
 /* The whole card leads to its post, and shows it has the focus all round. */
-.t-card h2 a::after {
+.t-card-title a::after {
   content: "";
   position: absolute;
   inset: 0;
 }
 
-.t-card:hover h2 a {
+.t-card:hover .t-card-title a {
   text-decoration: underline;
   text-decoration-color: var(--tend-accent);
   text-decoration-thickness: 0.06em;
 }
 
-.t-card h2 a:focus-visible {
+.t-card-title a:focus-visible {
   outline-color: transparent;
 }
 
-.t-card:has(h2 a:focus-visible) {
+.t-card:has(.t-card-title a:focus-visible) {
   outline: 3px solid var(--tend-accent);
   outline-offset: 4px;
 }
@@ -1503,27 +1509,13 @@ h5 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .t-card-more .t-icon {
+  :is(.t-card-more, .t-more-all) .t-icon {
     transition: translate 0.25s;
   }
 
-  .t-card:hover .t-card-more .t-icon {
+  :is(.t-card:hover .t-card-more, .t-more-all:hover) .t-icon {
     translate: 0.25rem 0;
   }
-}
-
-/* Without a photo, the first letter of its title stands in for one, in the accent's colours. */
-.t-card-mark {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 2;
-  background: var(--tend-tint);
-  color: var(--tend-accent);
-  font-family: var(--tend-font-display);
-  font-size: clamp(4.5rem, 3.5rem + 4vw, 7rem);
-  font-weight: var(--tend-heading-weight);
-  line-height: 1;
-  letter-spacing: var(--tend-heading-tracking);
 }
 
 /* The newest, across the page. */
@@ -1531,7 +1523,7 @@ h5 {
   margin-block-end: clamp(1.25rem, 2.5vw, 2rem);
 }
 
-.t-card-featured h2 {
+.t-card-featured .t-card-title {
   font-family: var(--tend-font-display);
   font-size: clamp(1.875rem, 1.4rem + 2vw, 3rem);
   line-height: 1.08;
@@ -1542,14 +1534,66 @@ h5 {
   -webkit-line-clamp: 4;
 }
 
-.t-card-featured .t-card-mark {
-  font-size: clamp(6rem, 4rem + 6vw, 10rem);
-}
-
 /* Its words are in the middle of the card, so what leads on comes straight after them. */
 .t-card-featured .t-card-more {
   margin-block-start: 0;
   padding-block-start: 1.5rem;
+}
+
+/* Without a photo, a post is its words: on the tint, its title larger, growing with the card,
+   and what it's about at the foot. Beside a card with a photo, it's a panel of its own. */
+.t-card-words {
+  container-type: inline-size;
+  border-color: transparent;
+  background: var(--tend-tint);
+}
+
+.t-card-words .t-card-text {
+  padding: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
+}
+
+.t-card-words .t-card-title {
+  font-family: var(--tend-font-display);
+  font-size: clamp(1.5rem, 0.75rem + 5cqi, 2.75rem);
+  line-height: 1.1;
+}
+
+.t-card-words .t-card-summary {
+  margin-block-start: auto;
+  padding-block-start: 1.5rem;
+  -webkit-line-clamp: 5;
+}
+
+.t-card-words .t-card-summary + .t-card-more {
+  margin-block-start: 0;
+}
+
+/* The newest, without a photo: a lead story in big type, the accent's light in its corner. */
+.t-card-featured.t-card-words {
+  background:
+    radial-gradient(
+      90% 120% at 100% 0%,
+      color-mix(in oklab, var(--tend-accent) 12%, transparent),
+      transparent 70%
+    ),
+    var(--tend-tint);
+}
+
+.t-card-featured.t-card-words .t-card-text {
+  max-width: 58rem;
+  padding: clamp(2rem, 1.25rem + 3.5vw, 5rem);
+}
+
+.t-card-featured.t-card-words .t-card-title {
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 4.25rem);
+  line-height: 1.03;
+}
+
+.t-card-featured.t-card-words .t-card-summary {
+  max-width: 40rem;
+  margin-block-start: 1rem;
+  padding-block-start: 0;
+  font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
 }
 
 /* Beside its photo where there's room, as one left by itself in a list is. */
@@ -1566,9 +1610,7 @@ h5 {
   }
 
   .t-card-featured .t-img-card,
-  .t-cards > .t-card:only-child .t-img-card,
-  .t-card-featured .t-card-mark,
-  .t-cards > .t-card:only-child .t-card-mark {
+  .t-cards > .t-card:only-child .t-img-card {
     height: 100%;
     min-height: 20rem;
     aspect-ratio: 16 / 10;
@@ -1626,12 +1668,49 @@ h5 {
 }
 
 .t-post-foot {
-  padding-block-end: var(--tend-space);
   text-align: center;
 }
 
-.t-post-foot p {
+/* After a post: the newest of the others, and the way to all of them. */
+.t-more {
+  padding-block-end: var(--tend-space);
+}
+
+.t-more-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-block-end: clamp(1.5rem, 3vw, 2.25rem);
+  padding-block-start: clamp(2.25rem, 1.75rem + 2vw, 3.5rem);
+  border-block-start: 1px solid var(--tend-line);
+}
+
+.t-more-head h2 {
+  font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+}
+
+.t-more-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.t-more-all:hover {
+  text-decoration: underline;
+}
+
+.t-more .t-cards {
+  margin-block-end: 0;
+}
+
+.t-more-only {
   margin: 0;
+  text-align: center;
 }
 
 .t-tags {
