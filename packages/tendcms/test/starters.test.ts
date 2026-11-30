@@ -87,12 +87,25 @@ describe("a site set up from a starting point", () => {
     expect(filesIn(join(made.uploadsDir, "variants"))).toEqual(["960.webp"]);
   });
 
-  test("Blog has a picture with its first post, and Blank has nothing at all", async () => {
+  test("Blog has three posts with photos, the welcome first, and About; Blank has nothing at all", async () => {
     const blog = await makeApp();
-    await setUp(blog, { starter: "blog" });
-    expect(await html(blog, "/")).toContain('class="t-img-card"');
+    const owner = await setUp(blog, { starter: "blog" });
+    const home = await html(blog, "/");
+    // In the order they're listed in, on every site: the welcome across the page, then the rest.
+    expect(
+      [...home.matchAll(/<h2 class="t-card-title"><a href="([^"]+)">/g)].map((match) => match[1]),
+    ).toEqual(["/blog/welcome", "/blog/a-photo-for-every-post", "/blog/what-to-write-first"]);
+    expect(home).toMatch(/<article class="t-card t-card-featured">\s*<div class="t-card-picture">/);
+    expect(home.match(/class="t-img-card"/g)).toHaveLength(3);
     expect(await html(blog, "/blog/welcome")).toContain('class="t-img-cover"');
     expect(await html(blog, "/blog/welcome")).toContain('alt="A cup of coffee beside two buns"');
+    const about = await html(blog, "/about");
+    expect(about).toContain('<section class="t-picture-text ');
+    expect(about).toContain("Say who you are");
+    // Its four pictures are in Media once, and the menu has Blog and About.
+    const { media: list } = await (await owner.get("/api/admin/media")).json();
+    expect(list).toHaveLength(4);
+    expect(home).toMatch(/<ul class="t-menu">[\s\S]*?href="\/blog"[\s\S]*?href="\/about"/);
 
     const blank = await makeApp();
     await setUp(blank, { starter: "blank" });

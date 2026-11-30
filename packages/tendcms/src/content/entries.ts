@@ -1797,6 +1797,11 @@ function withContactSection(doc: Doc, contact: boolean | undefined): Doc {
   };
 }
 
+/**
+ * Creates a starting point's example content, already published. Part of setup's transaction.
+ * Each is a millisecond older than the one listed before it, so its posts come in the order
+ * they're listed in, newest first, on every site: the first is the one across the homepage.
+ */
 export function seedStarterEntries(
   db: Db,
   input: {
@@ -1806,8 +1811,9 @@ export function seedStarterEntries(
     now: number;
   },
 ): void {
-  for (const starter of input.entries) {
-    const id = uuidv7(input.now);
+  input.entries.forEach((starter, index) => {
+    const at = input.now - index;
+    const id = uuidv7(at);
     db.insert(entries)
       .values({
         id,
@@ -1823,10 +1829,10 @@ export function seedStarterEntries(
           featuredImage: starter.featuredImage ?? null,
         },
         authorId: input.authorId,
-        createdAt: input.now,
-        updatedAt: input.now,
+        createdAt: at,
+        updatedAt: at,
       })
       .run();
-    publishInTransaction(db, requireEntry(db, id), input);
-  }
+    publishInTransaction(db, requireEntry(db, id), { ...input, now: at });
+  });
 }

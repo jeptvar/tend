@@ -149,7 +149,37 @@
       "type": "page",
       "title": "About",
       "slug": "about",
-      "body": "Tell people who you are, how you started, and how you work. A photo of you, or of where you make things, helps too."
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "section",
+            "attrs": {
+              "kind": "pictureText",
+              "preset": "2",
+              "tone": "none",
+              "align": "left"
+            },
+            "content": [
+              { "type": "image", "attrs": { "mediaId": "{picture:table}" } },
+              {
+                "type": "heading",
+                "attrs": { "level": 2 },
+                "content": [{ "type": "text", "text": "Who makes it" }]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Tell people who you are, how you started, and how you work. A photo of you, or of where you make things, helps too."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "type": "page",
