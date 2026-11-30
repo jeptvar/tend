@@ -2,7 +2,7 @@
 {% block content %}
 <article class="t-article t-post">
   <div class="t-page-head">
-    <p class="t-meta"><time datetime="{{ post.published_at | iso_date }}">{{ post.published_at | date: "long" }}</time></p>
+    <p class="t-meta"><a href="/blog">{{ "blog" | t }}</a><span aria-hidden="true"> · </span><time datetime="{{ post.published_at | iso_date }}">{{ post.published_at | date: "long" }}</time></p>
     <h1>{{ post.title }}</h1>
   </div>
   {%- comment %}Its picture, unless the post's own words show it.{% endcomment %}

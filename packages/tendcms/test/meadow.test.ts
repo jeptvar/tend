@@ -397,7 +397,7 @@ describe("its fonts", () => {
     const { client: writer } = await signedInAs(made, "writer");
     const style = async () => (await writer.get("/api/admin/design/style")).json();
     expect(await style()).toEqual({
-      css: "",
+      css: expect.stringContaining('--tend-font-heading: "Segoe UI Variable Display",'),
       accent: "#1f6f4a",
       accentDark: darkAccent("#1f6f4a"),
     });
@@ -417,7 +417,9 @@ describe("its fonts", () => {
     const owner = await setUp(made);
     const { fonts } = await (await owner.get("/api/admin/design/fonts")).json();
     expect(Object.keys(fonts)).toEqual(["clean", "classic", "friendly"]);
-    expect(fonts.clean).toBe("");
+    // Each device's own, Windows 11's newer one first: nothing to fetch.
+    expect(fonts.clean).toContain('--tend-font-body: "Segoe UI Variable Text", system-ui,');
+    expect(fonts.clean).not.toContain("url(");
     expect(fonts.classic).toContain("--tend-font-heading: Fraunces,");
     expect(fonts.friendly).toContain("--tend-font-body: Nunito,");
     await design(owner, { fonts: "friendly" });

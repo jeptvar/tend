@@ -4,7 +4,9 @@
 
 **Design** has your logo, site icon, accent colour, fonts, header, footer text and social links. On a wide window your site is beside them, as a computer or a phone shows it, and follows what you change. On any other, **Preview** shows it. Nothing changes for visitors until **Save design**, and after that there's an **Undo**.
 
-The accent colour makes all the others: softer backgrounds, links, buttons and the bottom of the page. With **Clean** fonts, your site uses the ones on each visitor's device. **Classic** and **Friendly** come with Tend, and your site sends them itself.
+The accent colour makes all the others: softer backgrounds, links, buttons and the bottom of the page. With **Clean** fonts, your site uses the ones on each visitor's device, Windows 11's newer one where it's there. **Classic** and **Friendly** come with Tend, and your site sends them itself.
+
+On a blog's homepage, and on **Blog**, the newest post is across the top and the rest are cards of one size. A post without a photo has the first letter of its title, in the accent colour, where its photo would be.
 
 If a colour is hard to read where links are, Tend says so and suggests one close to it.
 
