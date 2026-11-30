@@ -765,59 +765,66 @@ function OverviewScreen({ me }: { me: Me }) {
         )}
       </div>
       {info ? (
-        <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
-          {me.user.isOwner && <BackupReminder />}
-          {info.scheduled.count > 0 && (
-            <Card heading={<FormattedMessage id="overview.scheduled" />}>
-              <EntryLinks
-                part={info.scheduled}
-                timeZone={me.site.timezone}
-                more={
-                  info.scheduled.count > info.scheduled.entries.length && (
-                    <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
-                      <FormattedMessage
-                        id="overview.more"
-                        values={{ count: info.scheduled.count - info.scheduled.entries.length }}
-                      />
-                      <Link href="/posts?show=scheduled" className={textLinkClass}>
-                        <FormattedMessage id="overview.scheduledPosts" />
-                      </Link>
-                      {canEditPages && (
-                        <Link href="/pages?show=scheduled" className={textLinkClass}>
-                          <FormattedMessage id="overview.scheduledPages" />
+        // Two stacks, under the two above when there are two: what's waiting and how the server
+        // is, then what's happened. A short card never leaves a hole beside a tall one.
+        <div
+          className={`mt-5 grid items-start gap-5 ${info.activity.length > 0 ? "md:grid-cols-2" : ""} ${hasSteps ? "xl:grid-cols-[1.6fr_1fr]" : ""}`}
+        >
+          <div className="grid min-w-0 gap-5 empty:hidden">
+            {me.user.isOwner && <BackupReminder />}
+            {info.scheduled.count > 0 && (
+              <Card heading={<FormattedMessage id="overview.scheduled" />}>
+                <EntryLinks
+                  part={info.scheduled}
+                  timeZone={me.site.timezone}
+                  more={
+                    info.scheduled.count > info.scheduled.entries.length && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
+                        <FormattedMessage
+                          id="overview.more"
+                          values={{ count: info.scheduled.count - info.scheduled.entries.length }}
+                        />
+                        <Link href="/posts?show=scheduled" className={textLinkClass}>
+                          <FormattedMessage id="overview.scheduledPosts" />
                         </Link>
-                      )}
-                    </p>
-                  )
-                }
-              />
-            </Card>
-          )}
-          {info.drafts.count > 0 && (
-            <Card heading={<FormattedMessage id="overview.drafts" />}>
-              <EntryLinks
-                part={info.drafts}
-                more={
-                  info.drafts.count > info.drafts.entries.length && (
-                    <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
-                      <FormattedMessage
-                        id="overview.more"
-                        values={{ count: info.drafts.count - info.drafts.entries.length }}
-                      />
-                      <Link href="/posts?show=drafts" className={textLinkClass}>
-                        <FormattedMessage id="overview.draftPosts" />
-                      </Link>
-                      {canEditPages && (
-                        <Link href="/pages?show=drafts" className={textLinkClass}>
-                          <FormattedMessage id="overview.draftPages" />
+                        {canEditPages && (
+                          <Link href="/pages?show=scheduled" className={textLinkClass}>
+                            <FormattedMessage id="overview.scheduledPages" />
+                          </Link>
+                        )}
+                      </p>
+                    )
+                  }
+                />
+              </Card>
+            )}
+            {info.drafts.count > 0 && (
+              <Card heading={<FormattedMessage id="overview.drafts" />}>
+                <EntryLinks
+                  part={info.drafts}
+                  more={
+                    info.drafts.count > info.drafts.entries.length && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
+                        <FormattedMessage
+                          id="overview.more"
+                          values={{ count: info.drafts.count - info.drafts.entries.length }}
+                        />
+                        <Link href="/posts?show=drafts" className={textLinkClass}>
+                          <FormattedMessage id="overview.draftPosts" />
                         </Link>
-                      )}
-                    </p>
-                  )
-                }
-              />
-            </Card>
-          )}
+                        {canEditPages && (
+                          <Link href="/pages?show=drafts" className={textLinkClass}>
+                            <FormattedMessage id="overview.draftPages" />
+                          </Link>
+                        )}
+                      </p>
+                    )
+                  }
+                />
+              </Card>
+            )}
+            <ThisServer info={info} me={me} />
+          </div>
           {info.activity.length > 0 && (
             <Card heading={<FormattedMessage id="overview.activity" />}>
               <ul className="mt-2 divide-y divide-line">
@@ -845,7 +852,6 @@ function OverviewScreen({ me }: { me: Me }) {
               </ul>
             </Card>
           )}
-          <ThisServer info={info} me={me} />
         </div>
       ) : (
         <Waiting query={overview} />
