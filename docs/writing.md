@@ -52,9 +52,9 @@ Point at a picture, or tap it, for its width, its description, another picture i
 
 Two or more pictures at **Normal** width, one after another, sit side by side on your site, in rows as tall as each other, with nothing cut off. A phone shows them one under another. To give one a row of its own, make it **Wide** or **Full**. A small picture, narrower than the words, stays on its own at its own size. The editor shows them one under another as you write; **Preview** shows the rows.
 
-Describe each one, for people who can't see it. If it's only decoration, tick **Image is decorative**. Tend asks again before you publish if you missed one.
+Describe each one, for people who can't see it. If it's only decoration, tick **Image is decorative**. Tend asks again before you publish if you missed one. **Media** has what each picture is described as under its name, or **No description yet**, and its search looks through both.
 
-Where a picture is cropped to fit, as on a card on the blog or behind a Big intro's words, the middle of it stays in sight. To keep another part in sight, open the picture in **Media** and click or tap that part, under **What stays in sight**. It changes everywhere the picture is used.
+Where a picture is cropped to fit, as on a card on the blog or behind a Big intro's words, the middle of it stays in sight. To keep another part in sight, open the picture in **Media** and click or tap that part, under **What stays in sight**. It changes everywhere the picture is used, and Media's own small picture of it is cut around the same part. A logo or a drawing with see-through parts isn't cut at all there: all of it shows, on squares where it's see-through.
 
 JPG, PNG, WebP, GIF and AVIF work, and so do PDFs, up to 20 MB and 50 megapixels. A photo bigger than that is made smaller as it's added, rather than refused: to 16 megapixels, which is more than visitors ever get.
 

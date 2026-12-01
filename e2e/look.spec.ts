@@ -49,6 +49,25 @@ async function describedPhoto(page: Page, site: Site, name: string, color?: stri
   return picture;
 }
 
+/** A drawing on nothing, as a logo is: a disc with clear corners, marked as decoration. */
+async function logo(page: Page, site: Site, name: string) {
+  if (page.url() === "about:blank") await page.goto("data:text/html,<title>x</title>");
+  const base64 = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 400 });
+    const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+    context.fillStyle = "#1f6f4a";
+    context.beginPath();
+    context.arc(200, 200, 180, 0, Math.PI * 2);
+    context.fill();
+    return canvas.toDataURL("image/png").split(",")[1] as string;
+  });
+  const picture = await upload(page, site, Buffer.from(base64, "base64"), `${name}.png`);
+  await page.request.patch(`${site.base}/api/admin/media/${picture.id}`, {
+    data: { decorative: true },
+  });
+  return picture;
+}
+
 /** Sets a site up with nothing on it but its homepage: no posts, and nothing in Media. */
 async function startBlank(page: Page, site: Site): Promise<void> {
   const reply = await page.request.post(`${site.base}/api/auth/setup`, {
@@ -752,5 +771,65 @@ test.describe("Settings", () => {
     expect(await across(1440)).toBe(3);
     // The same form is narrower beside the list of parts, so they're one under another.
     expect(await across(1280)).toBe(1);
+  });
+});
+
+test.describe("Media", () => {
+  test("shows a drawing whole, a photo around what matters in it, and what each is described as", async ({
+    page,
+    signedIn,
+  }) => {
+    await logo(page, signedIn, "Logo");
+    const loaves = await describedPhoto(page, signedIn, "Loaves");
+    await page.request.patch(`${signedIn.base}/api/admin/media/${loaves.id}`, {
+      data: { focalX: 0.2, focalY: 0.8 },
+    });
+    await upload(page, signedIn, await photo(page), "Plain.jpg");
+    await upload(
+      page,
+      signedIn,
+      Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+      "Prices.pdf",
+    );
+    await page.goto(`${signedIn.base}/admin/media`);
+    const card = (name: RegExp) => page.getByRole("button", { name });
+
+    // All of a logo, with squares behind it where it's see-through.
+    const drawn = card(/Logo\.png/).locator("img");
+    await expect(drawn).toHaveCSS("object-fit", "contain");
+    await expect(drawn).toHaveCSS("background-image", /conic-gradient/);
+    await expect(card(/Logo\.png/)).toContainText("Decorative");
+
+    // A photo fills its card, cut around the part that's set to stay in sight.
+    const taken = card(/Loaves\.jpg/).locator("img");
+    await expect(taken).toHaveCSS("object-fit", "cover");
+    await expect(taken).toHaveCSS("object-position", "20% 80%");
+    await expect(taken).toHaveCSS("background-image", "none");
+    await expect(card(/Loaves\.jpg/).getByText("Loaves", { exact: true })).toBeVisible();
+
+    await expect(card(/Plain\.jpg/)).toContainText("No description yet");
+    await expect(card(/Prices\.pdf/)).toContainText(/\d+ byte/);
+
+    // Its details close with the same sign as every other dialog.
+    await card(/Logo\.png/).click();
+    const details = page.getByRole("dialog", { name: "Logo.png" });
+    await expect(details.locator("img").first().locator("xpath=../..")).toHaveCSS(
+      "background-image",
+      /conic-gradient/,
+    );
+    await details.getByRole("button", { name: "Close" }).click();
+    await expect(details).toBeHidden();
+    await expect(card(/Logo\.png/)).toBeFocused();
+
+    // Where a logo is chosen, it's whole as well.
+    await page.goto(`${signedIn.base}/admin/design`);
+    await page.getByRole("group", { name: "Logo" }).getByRole("button", { name: "Choose" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose a picture: Logo" });
+    const offered = picker.getByRole("button", { name: /Logo\.png/ }).locator("img");
+    await expect(offered).toHaveCSS("object-fit", "contain");
+    await expect(picker.getByRole("button", { name: /Loaves/ }).locator("img")).toHaveCSS(
+      "object-position",
+      "20% 80%",
+    );
   });
 });

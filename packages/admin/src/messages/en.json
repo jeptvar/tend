@@ -521,6 +521,7 @@
   "media.choose": "Choose files",
   "media.noMatches": "Nothing matches that.",
   "media.noMatches.hint": "Try another word.",
+  "media.decoration": "Decorative",
   "media.noDescription": "No description yet",
   "media.dropHere": "Drop to upload",
   "media.saved": "Saved. It's changed everywhere this is used.",
