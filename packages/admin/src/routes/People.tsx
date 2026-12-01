@@ -47,6 +47,10 @@ interface PeopleList {
 
 const PEOPLE_KEY = ["people"];
 
+/** Something to press that's only its words: what's done with someone less often. */
+const quietButtonClass =
+  "-mx-2 inline-flex min-h-11 items-center rounded-lg px-2 text-left font-medium underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand disabled:opacity-60";
+
 /** The roles someone can give: Admin only by the Owner. A Writer asks for reviews (v0.3). */
 function rolesFor(me: Me): Role[] {
   return me.user.isOwner ? ["editor", "writer", "admin"] : ["editor", "writer"];
@@ -280,7 +284,9 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
         </div>
       </div>
       {person.canManage && (
-        <div className="flex flex-wrap items-end gap-3">
+        // Under their name rather than under their picture. What they can do is the one thing
+        // with a box around it, and the rest are words to press, so five buttons don't shout.
+        <div className="grid grid-cols-1 gap-2 sm:pl-16">
           {options.length > 1 && (
             <form
               className="flex flex-wrap items-end gap-2"
@@ -315,40 +321,47 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
               </button>
             </form>
           )}
-          {!person.disabled && (
-            <button
-              type="button"
-              disabled={reset.isPending}
-              onClick={() => reset.mutate()}
-              className={secondaryButtonClass}
-            >
-              <FormattedMessage id="people.sendReset" />
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={change.isPending}
-            onClick={() => change.mutate({ disabled: !person.disabled })}
-            className={secondaryButtonClass}
-          >
-            <FormattedMessage id={person.disabled ? "people.letIn" : "people.keepOut"} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirming("remove")}
-            className={secondaryButtonClass}
-          >
-            <FormattedMessage id="people.remove" />
-          </button>
-          {me.user.isOwner && !person.disabled && (
-            <button
-              type="button"
-              onClick={() => setConfirming("handOver")}
-              className={secondaryButtonClass}
-            >
-              <FormattedMessage id="people.handOver" />
-            </button>
-          )}
+          {/* Two pairs, so where there isn't room for all four they wrap two and two. */}
+          <div className="flex flex-wrap gap-x-6">
+            <div className="flex flex-wrap gap-x-6">
+              {!person.disabled && (
+                <button
+                  type="button"
+                  disabled={reset.isPending}
+                  onClick={() => reset.mutate()}
+                  className={`${quietButtonClass} text-brand`}
+                >
+                  <FormattedMessage id="people.sendReset" />
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={change.isPending}
+                onClick={() => change.mutate({ disabled: !person.disabled })}
+                className={`${quietButtonClass} text-brand`}
+              >
+                <FormattedMessage id={person.disabled ? "people.letIn" : "people.keepOut"} />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-x-6">
+              {me.user.isOwner && !person.disabled && (
+                <button
+                  type="button"
+                  onClick={() => setConfirming("handOver")}
+                  className={`${quietButtonClass} text-brand`}
+                >
+                  <FormattedMessage id="people.handOver" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setConfirming("remove")}
+                className={`${quietButtonClass} text-danger`}
+              >
+                <FormattedMessage id="people.remove" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
       <p role="alert" className="font-medium text-danger empty:sr-only">

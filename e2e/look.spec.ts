@@ -833,3 +833,45 @@ test.describe("Media", () => {
     );
   });
 });
+
+test.describe("People", () => {
+  test("has one boxed choice for each person, and the rest as words big enough to press", async ({
+    page,
+    browser,
+    signedIn,
+  }) => {
+    const invite = await (
+      await page.request.post(`${signedIn.base}/api/admin/people/invites`, {
+        data: { email: "ed@example.com", role: "editor" },
+      })
+    ).json();
+    // In a browser of their own, so the Owner stays signed in here.
+    const theirs = await browser.newContext();
+    const joined = await theirs.request.post(`${signedIn.base}/api/auth/invite/accept`, {
+      data: { token: invite.token, name: "Ed Ward", password: "harbor-violet-lantern-quiet-maple" },
+    });
+    expect(joined.status()).toBeLessThan(400);
+
+    await page.goto(`${signedIn.base}/admin/people`);
+    await expect(page.getByLabel("What Ed Ward can do")).toBeVisible();
+    for (const name of [
+      "Make a new-password link",
+      "Stop them signing in",
+      "Make them the Owner",
+      "Remove",
+    ]) {
+      const button = page.getByRole("button", { name, exact: true });
+      const box = (await button.boundingBox()) as Box;
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      await expect(button, name).toHaveCSS("border-top-width", "0px");
+    }
+    await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCSS(
+      "color",
+      "rgb(168, 50, 31)",
+    );
+    await expect(page.getByRole("button", { name: "Change", exact: true })).toHaveCSS(
+      "border-top-width",
+      "1px",
+    );
+  });
+});
