@@ -77,7 +77,7 @@ test.describe("a window that has closed", () => {
     await retype(page, "OLD words");
     await page.keyboard.press("ControlOrMeta+s");
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await page.getByRole("link", { name: "Open them" }).click();
 
     failing = false;
@@ -202,7 +202,7 @@ test.describe("two tabs", () => {
 
     const second = await context.newPage();
     await second.goto(`${signedIn.base}/admin/posts`);
-    await expect(second.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(second.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await expect(second.getByText("haven't reached")).toHaveCount(0);
     await openPost(second, signedIn, post.id);
     await expect(body(second)).toHaveText("On the server");
@@ -294,7 +294,7 @@ test.describe("two tabs", () => {
     await again.goto(`${signedIn.base}/admin/posts/${post.id}`);
     await expect(again.getByText("hadn't reached the server")).toBeVisible();
     await again.getByRole("link", { name: "Back to posts" }).click();
-    await expect(again.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(again.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await expect(again.getByText("haven't reached")).toBeVisible();
     expect(bodyText(await readEntry(again, signedIn, post.id))).toBe("On the server");
   });
@@ -338,7 +338,7 @@ test.describe("a copy on this device with nowhere to go", () => {
     await page.request.delete(`${signedIn.base}/api/admin/entries/${post.id}`, { data: {} });
     await page.getByRole("link", { name: "Open them" }).click();
     await page.getByRole("button", { name: "Throw them away" }).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await expect(page.getByText("haven't reached")).toHaveCount(0);
   });
 
@@ -1281,7 +1281,7 @@ test.describe("keyboard focus", () => {
     await page.keyboard.press("Enter");
     await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeFocused();
   });
 
   test("moves between the list and the version in History on a phone", async ({

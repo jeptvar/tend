@@ -302,7 +302,7 @@ test.describe("leaving with a choice still to make", () => {
       timeout: 6000,
     });
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await page.waitForTimeout(500);
     await expect(page.getByRole("button", { name: "Publish now" })).toHaveCount(0);
   });
@@ -926,7 +926,7 @@ test.describe("lists", () => {
     await page.keyboard.press("Enter");
     // Once the row has actually gone, focus is on the one that took its place.
     await expect(page.locator("[data-entry-row]")).toHaveCount(29);
-    await expect(page.getByRole("heading", { name: "Posts" })).not.toBeFocused();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).not.toBeFocused();
     expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Restore");
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
   });

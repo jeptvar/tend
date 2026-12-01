@@ -889,7 +889,7 @@ test.describe("never losing what's typed", () => {
     await openPost(page, signedIn, post.id);
     await retype(page, "Typed then left");
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await expect
       .poll(async () => bodyText(await readEntry(page, signedIn, post.id)))
       .toBe("Typed then left");
@@ -1695,7 +1695,7 @@ test.describe("recovering from a mistake", () => {
     const post = await createEntry(page, signedIn, { title: "Hours", publish: true });
     await openPost(page, signedIn, post.id);
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await page.waitForTimeout(300);
     await expect(page.getByText("aren't on your site yet")).toHaveCount(0);
   });
@@ -1731,7 +1731,7 @@ test.describe("recovering from a mistake", () => {
     await openPost(page, signedIn, post.id);
     await expect(body(page)).toHaveText("Maya's changes");
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await page.waitForTimeout(300);
     await expect(page.getByText("aren't on your site yet")).toHaveCount(0);
   });
