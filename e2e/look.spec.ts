@@ -652,3 +652,105 @@ test.describe("on a phone, a list's tabs", () => {
     }
   });
 });
+
+test.describe("Settings", () => {
+  const NAMES = [
+    "General",
+    "Business details",
+    "Search & social",
+    "Visitor stats",
+    "Advanced",
+    "Backups",
+    "Site Health",
+  ];
+
+  test("has its parts down the side of a wide window, where they stay in sight", async ({
+    page,
+    signedIn,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.goto(`${signedIn.base}/admin/settings/backups`);
+    const parts = page.getByRole("navigation", { name: "Settings sections" });
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("Backups");
+    await expect(
+      page.getByText("Copies of your site, to keep somewhere safe and to go back to."),
+    ).toBeVisible();
+    await expect(parts.getByRole("link")).toHaveText(NAMES);
+    await expect(parts.getByRole("link", { name: "Backups" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    // One under another, left of the heading and of everything under it.
+    const links = await boxes(parts.getByRole("link"));
+    expect(inRows(links)).toHaveLength(NAMES.length);
+    const top = (await heading.boundingBox()) as Box;
+    for (const link of links) expect(link.x + link.width).toBeLessThanOrEqual(top.x);
+    const form = (await page
+      .getByRole("heading", { name: "Download a backup" })
+      .boundingBox()) as Box;
+    expect(form.x).toBeGreaterThan(top.x);
+
+    // Further down a long page, they're still there to press.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    await expect(parts.getByRole("link", { name: "General" })).toBeInViewport({ ratio: 1 });
+    await parts.getByRole("link", { name: "Site Health" }).click();
+    await expect(heading).toHaveText("Site Health");
+    await expect(parts.getByRole("link", { name: "Site Health" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  test("has them under the heading in two even rows where there isn't room beside", async ({
+    page,
+    signedIn,
+  }) => {
+    for (const width of [1100, 800]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      const parts = page.getByRole("navigation", { name: "Settings sections" });
+      const heading = (await page.getByRole("heading", { level: 1 }).boundingBox()) as Box;
+      const rows = inRows(await boxes(parts.getByRole("link")));
+      expect(
+        rows.map((row) => row.length),
+        `${width} px`,
+      ).toEqual([4, 3]);
+      expect((rows[0] as Box[])[0]?.y, `${width} px`).toBeGreaterThanOrEqual(
+        heading.y + heading.height,
+      );
+      expect(await sideways(page), `${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("has them in as many rows as a phone needs, each filled from edge to edge", async ({
+    page,
+    signedIn,
+  }) => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      const parts = page.getByRole("navigation", { name: "Settings sections" }).getByRole("link");
+      await expect(parts).toHaveCount(NAMES.length);
+      await expectFilledRows(page, parts, width);
+    }
+  });
+
+  test("shows the three ways a site can be seen side by side only where each has room", async ({
+    page,
+    signedIn,
+  }) => {
+    const across = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      const ways = page.getByRole("group", { name: "Who can see your site" }).getByRole("radio");
+      await expect(ways).toHaveCount(3);
+      return new Set((await boxes(ways)).map((box) => box.x)).size;
+    };
+    expect(await across(1440)).toBe(3);
+    // The same form is narrower beside the list of parts, so they're one under another.
+    expect(await across(1280)).toBe(1);
+  });
+});

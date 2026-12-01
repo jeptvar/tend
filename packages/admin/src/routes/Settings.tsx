@@ -65,6 +65,16 @@ const SECTIONS = [
 ] as const;
 type Section = (typeof SECTIONS)[number];
 
+const SECTION_ICONS: Record<Section, IconName> = {
+  general: "settings",
+  business: "store",
+  search: "search",
+  stats: "chart",
+  advanced: "code",
+  backups: "archive",
+  health: "heart",
+};
+
 const inputClass =
   "min-h-11 w-full rounded-xl border border-edge bg-field px-3 text-lg placeholder:text-muted focus-visible:outline-3 focus-visible:outline-brand";
 const smallButtonClass = `${secondaryButtonClass} aria-disabled:opacity-60`;
@@ -276,7 +286,7 @@ function VisibilityForm({
   const { changed } = draft;
   return (
     <form
-      className={formClass}
+      className={`${formClass} @container`}
       onSubmit={(event) => {
         event.preventDefault();
         if (changed && !busy) onSave({ mode }, () => draft.saved({ mode }));
@@ -286,7 +296,8 @@ function VisibilityForm({
         <legend className="mb-4 text-xl font-bold">
           <FormattedMessage id="settings.visibility" />
         </legend>
-        <div className="grid gap-3 md:grid-cols-3">
+        {/* Side by side only where the form is wide enough for each one's words. */}
+        <div className="grid gap-3 @[43rem]:grid-cols-3">
           {VISIBILITIES.map(({ option, icon }) => (
             <label key={option} className={optionClass}>
               <input
@@ -409,9 +420,6 @@ function BusinessForm({
         if (changed && !busy) onSave(form, () => draft.saved(form));
       }}
     >
-      <p className="text-muted sm:col-span-full">
-        <FormattedMessage id="business.hint" />
-      </p>
       <div className="grid gap-2 sm:col-span-full">
         <label htmlFor={addressId} className="font-medium">
           <FormattedMessage id="business.address" />
@@ -1414,27 +1422,36 @@ function SettingsScreen({ me, section }: { me: Me; section: Section }) {
       me={me}
       screen="settings"
       title={intl.formatMessage({ id: `settings.${section}` })}
+      intro={<FormattedMessage id={`settings.${section}.intro`} />}
+      sections={
+        // Where there isn't room beside, they're a strip under the heading: in two even rows,
+        // or on a phone in as many as it takes, each filled from edge to edge.
+        <nav aria-label={intl.formatMessage({ id: "settings.sections" })}>
+          <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-2xl bg-sunken p-1 max-sm:w-full sm:max-xl:grid sm:max-xl:grid-cols-[repeat(4,auto)] xl:w-full xl:flex-col xl:flex-nowrap xl:bg-transparent xl:p-0">
+            {SECTIONS.map((name) => (
+              <li key={name} className="max-sm:grow">
+                <Link
+                  href={`/settings/${name}`}
+                  aria-current={name === section ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 focus-visible:outline-3 focus-visible:outline-brand max-xl:justify-center max-xl:text-center ${
+                    name === section
+                      ? "bg-surface font-semibold shadow-xs ring-1 ring-line"
+                      : "font-medium text-muted hover:text-ink xl:hover:bg-ink/5"
+                  }`}
+                >
+                  <Icon
+                    name={SECTION_ICONS[name]}
+                    className={`size-5 max-xl:hidden ${name === section ? "text-brand" : ""}`}
+                  />
+                  <FormattedMessage id={`settings.${name}`} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      }
     >
-      <nav aria-label={intl.formatMessage({ id: "settings.sections" })} className="mt-5">
-        <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-2xl bg-sunken p-1">
-          {SECTIONS.map((name) => (
-            <li key={name}>
-              <Link
-                href={`/settings/${name}`}
-                aria-current={name === section ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-xl px-3 focus-visible:outline-3 focus-visible:outline-brand ${
-                  name === section
-                    ? "bg-surface font-semibold shadow-xs ring-1 ring-line"
-                    : "font-medium text-muted hover:text-ink"
-                }`}
-              >
-                <FormattedMessage id={`settings.${name}`} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="mt-5">
+      <div className="mt-6">
         {section === "general" && <GeneralSection me={me} />}
         {section === "business" && <BusinessSection />}
         {section === "search" && <SearchSection />}

@@ -142,6 +142,14 @@ const DRAWINGS = {
       <path d="m15 15 4.5 4.5" />
     </>
   ),
+  store: (
+    <path d="M5 11.5V19h14v-7.5M3.5 9.5 5.3 5h13.4l1.8 4.5a2.8 2.8 0 0 1-5.6 0 2.9 2.9 0 0 1-5.8 0 2.8 2.8 0 0 1-5.6 0ZM10 19v-4h4v4" />
+  ),
+  chart: <path d="M4 19.5h16M7.5 16v-4M12 16V6.5M16.5 16V9.5" />,
+  archive: <path d="M4 5.5h16v4H4zM5.5 9.5V19h13V9.5M10 13.5h4" />,
+  heart: (
+    <path d="M12 19.5s-7.5-4.4-7.5-9.7A4 4 0 0 1 12 7.6a4 4 0 0 1 7.5 2.2c0 5.3-7.5 9.7-7.5 9.7Z" />
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof DRAWINGS;

@@ -501,6 +501,13 @@ const WIDTHS = {
   wide: "",
 };
 
+/**
+ * A screen with its parts listed beside it: the list, then a form as wide as a form is. Under
+ * that width there's one column, no wider than a form.
+ */
+const SECTIONED =
+  "max-xl:max-w-200 xl:grid xl:grid-cols-[12rem_minmax(0,50rem)] xl:gap-x-9 xl:grid-rows-[auto_auto_1fr]";
+
 export function AdminLayout({
   me,
   screen,
@@ -512,6 +519,7 @@ export function AdminLayout({
   currentEntryId,
   writing = false,
   beside,
+  sections,
   children,
 }: {
   me: Me;
@@ -533,6 +541,12 @@ export function AdminLayout({
   writing?: boolean;
   /** What a form has beside it, on a window wide enough for both. */
   beside?: ReactNode;
+  /**
+   * The ways between the parts of a screen that has several. They go down the side of a wide
+   * window, beside the heading and everything under it, and under the heading of a narrower
+   * one. A form beside them is as wide as it would be alone.
+   */
+  sections?: ReactNode;
   children: ReactNode;
 }) {
   const intl = useIntl();
@@ -581,11 +595,25 @@ export function AdminLayout({
                   }`
             }
           >
-            <div className={writing ? "" : WIDTHS[width]}>
-              <div className={writing ? "mx-auto max-w-4xl px-4 *:mt-4" : "contents"}>
+            <div className={writing ? "" : sections ? SECTIONED : WIDTHS[width]}>
+              <div
+                className={
+                  writing
+                    ? "mx-auto max-w-4xl px-4 *:mt-4"
+                    : sections
+                      ? "col-span-full"
+                      : "contents"
+                }
+              >
                 <OpenConnection address={me.site.address} />
               </div>
-              <div className={writing ? "" : "flex flex-wrap items-end gap-x-6 gap-y-4"}>
+              <div
+                className={
+                  writing
+                    ? ""
+                    : `flex flex-wrap items-end gap-x-6 gap-y-4 ${sections ? "xl:col-start-2" : ""}`
+                }
+              >
                 <div className={writing ? "sr-only" : "min-w-0 flex-1 basis-72"}>
                   <h1
                     ref={headingRef}
@@ -598,7 +626,21 @@ export function AdminLayout({
                 </div>
                 {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
               </div>
-              <div className={writing ? "mx-auto max-w-4xl px-4 *:last:mb-6" : "contents"}>
+              {sections && (
+                // Beside the heading and all that's under it, and still in sight further down.
+                <div className="max-xl:mt-5 xl:sticky xl:top-8 xl:col-start-1 xl:row-span-2 xl:row-start-2 xl:self-start">
+                  {sections}
+                </div>
+              )}
+              <div
+                className={
+                  writing
+                    ? "mx-auto max-w-4xl px-4 *:last:mb-6"
+                    : sections
+                      ? "min-w-0 xl:col-start-2"
+                      : "contents"
+                }
+              >
                 {me.dataRisk && <DataRiskNotice risk={me.dataRisk} isOwner={me.user.isOwner} />}
                 {heldDrafts.length > 0 && (
                   <ul className="mt-6 grid gap-2">
@@ -626,8 +668,9 @@ export function AdminLayout({
                     ))}
                   </ul>
                 )}
+                {sections && children}
               </div>
-              {children}
+              {!sections && children}
             </div>
           </div>
           {/* By the window's own width, which is there before anything here hears of a new one. */}
