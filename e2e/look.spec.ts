@@ -3,6 +3,7 @@ import {
   clickInto,
   createEntry,
   expect,
+  OWNER,
   openSettings,
   photo,
   readEntry,
@@ -46,6 +47,19 @@ async function describedPhoto(page: Page, site: Site, name: string, color?: stri
   const picture = await upload(page, site, await photo(page, 1200, 800, color), `${name}.jpg`);
   await page.request.patch(`${site.base}/api/admin/media/${picture.id}`, { data: { alt: name } });
   return picture;
+}
+
+/** Sets a site up with nothing on it but its homepage: no posts, and nothing in Media. */
+async function startBlank(page: Page, site: Site): Promise<void> {
+  const reply = await page.request.post(`${site.base}/api/auth/setup`, {
+    data: {
+      code: site.code,
+      site: { name: "Rise Bakery", tagline: "", locale: "en", timezone: "UTC" },
+      owner: OWNER,
+      starter: "blank",
+    },
+  });
+  expect(reply.status()).toBe(201);
 }
 
 test.describe("what's being written", () => {
@@ -443,6 +457,8 @@ test.describe("the rest of the admin", () => {
     await expect(fonts).toHaveCSS("opacity", "1");
     expect((await fonts.boundingBox())?.width).toBeLessThan(30);
 
+    // A list has its parts once there's something in it.
+    await createEntry(page, signedIn, { title: "Rye" });
     await page.goto(`${signedIn.base}/admin/posts`);
     expect(await border(page.getByRole("button", { name: /^All/ }))).toBe("3px");
     expect(await border(page.getByRole("button", { name: /^Drafts/ }))).toBe("0px");
@@ -469,5 +485,105 @@ test.describe("the rest of the admin", () => {
     await page.reload();
     await expect(sample("friendly")).toHaveCSS("font-family", /^Nunito/);
     await expect(sample("clean")).toHaveCSS("font-family", /system-ui/);
+  });
+});
+
+test.describe("a list with nothing in it", () => {
+  test("says what goes there and starts the first one, with no parts to choose between", async ({
+    page,
+    site,
+  }) => {
+    await startBlank(page, site);
+    await page.goto(`${site.base}/admin/posts`);
+    await expect(page.getByRole("heading", { name: "No posts yet", level: 2 })).toBeVisible();
+    await expect(page.getByText("What's new: each post has a date")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^All/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Write your first post" }).click();
+    await expect(title(page)).toBeFocused();
+    expect(page.url()).toContain("/admin/posts/");
+
+    await page.goto(`${site.base}/admin/media`);
+    await expect(
+      page.getByRole("heading", { name: "No photos or files yet", level: 2 }),
+    ).toBeVisible();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose files" }).click();
+    await (await chooser).setFiles({
+      name: "counter.jpg",
+      mimeType: "image/jpeg",
+      buffer: await photo(page, 900, 600),
+    });
+    await expect(page.getByText("Uploaded counter.jpg.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: /counter\.jpg/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No photos or files yet" })).toHaveCount(0);
+  });
+
+  test("keeps the way out of a Trash that was all there was, and says how long it keeps things", async ({
+    page,
+    signedIn,
+  }) => {
+    const gone = await createEntry(page, signedIn, { title: "Gone" });
+    await page.request.post(`${signedIn.base}/api/admin/entries/${gone.id}/trash`, { data: {} });
+    await page.goto(`${signedIn.base}/admin/posts`);
+    // Nothing to show, but something in the Trash, so there are parts to get to it by.
+    await expect(page.getByRole("heading", { name: "No posts yet" })).toBeVisible();
+    await page.getByRole("button", { name: "Trash 1" }).click();
+    await page.getByRole("button", { name: "Delete forever" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
+    await expect(page.getByText("Nothing in the Trash.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("What you delete waits here for 30 days, in case you want it back."),
+    ).toBeVisible();
+    // Still in the Trash, so still with a way back.
+    await page.getByRole("button", { name: "All 0" }).click();
+    await expect(page.getByRole("heading", { name: "No posts yet" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^All/ })).toHaveCount(0);
+
+    await page.goto(`${signedIn.base}/admin/media`);
+    await page.getByRole("button", { name: "Trash", exact: true }).click();
+    await expect(page.getByText("Nothing in the Trash.", { exact: true })).toBeVisible();
+    await expect(page.getByText("What you delete waits here for 30 days")).toBeVisible();
+  });
+
+  test("says so in words in each of its parts, the one for review too", async ({
+    page,
+    signedIn,
+  }) => {
+    await createEntry(page, signedIn, { title: "Rye", publish: true });
+    for (const [show, words] of [
+      ["drafts", "No drafts."],
+      ["scheduled", "Nothing's scheduled."],
+      ["review", "Nothing's waiting for review."],
+      ["trash", "Nothing in the Trash."],
+    ] as const) {
+      await page.goto(`${signedIn.base}/admin/posts?show=${show}`);
+      await expect(page.getByText(words, { exact: true }), show).toBeVisible();
+    }
+  });
+
+  test("a search that found nothing is cleared from where it says so", async ({
+    page,
+    signedIn,
+  }) => {
+    for (let each = 1; each <= 10; each++) {
+      await createEntry(page, signedIn, { title: `Loaf ${each}` });
+    }
+    await page.goto(`${signedIn.base}/admin/posts`);
+    const search = page.getByRole("searchbox", { name: "Search posts by title" });
+    await search.fill("croissant");
+    await expect(page.getByText("Nothing here has “croissant” in its title.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear the search" }).click();
+    await expect(page.locator("[data-entry-row]")).toHaveCount(10);
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+
+    await page.goto(`${signedIn.base}/admin/media`);
+    const inMedia = page.getByRole("searchbox", { name: "Search by name or description" });
+    await inMedia.fill("croissant");
+    await expect(page.getByText("Nothing matches that.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear the search" }).click();
+    await expect(page.getByRole("button", { name: /table\.jpg/ })).toBeVisible();
+    await expect(inMedia).toHaveValue("");
+    await expect(inMedia).toBeFocused();
   });
 });

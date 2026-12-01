@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { ENTRY_VIEWS } from "../src/lib/queries.ts";
 import messages from "../src/messages/en.json" with { type: "json" };
 
 // Plain words (PLAN.md §4, P8): words that only mean something to whoever made the software.
@@ -26,6 +27,28 @@ describe("what the admin says about the site", () => {
   test("never says the words that promise more than it knows", () => {
     for (const [id, message] of Object.entries(messages)) {
       expect(words(message), id).not.toMatch(/\byour site is (online|public|published|up)\b(?!,)/i);
+    }
+  });
+});
+
+describe("what a list says", () => {
+  // The words are found by a part's name, so a part without them would show that name instead.
+  test("has a name for each of its parts, and words for when that part is empty", () => {
+    const said = messages as Record<string, string>;
+    for (const view of ENTRY_VIEWS) {
+      expect(said[`list.${view}`], `list.${view}`).toBeTruthy();
+      if (view === "all") continue;
+      const empty = view === "trash" ? "list.emptyTrash" : `list.empty.${view}`;
+      expect(said[empty], empty).toBeTruthy();
+    }
+    for (const type of ["post", "page"]) {
+      for (const id of [
+        `list.empty.${type}`,
+        `list.empty.${type}.hint`,
+        `list.empty.${type}.first`,
+      ]) {
+        expect(said[id], id).toBeTruthy();
+      }
     }
   });
 });

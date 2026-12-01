@@ -9,6 +9,7 @@ import {
   textLinkClass,
 } from "../components/AuthLayout.tsx";
 import { Dialog } from "../components/Dialog.tsx";
+import { EmptyState } from "../components/EmptyState.tsx";
 import { Icon } from "../components/icons.tsx";
 import { PicturesNotice } from "../components/PicturesNotice.tsx";
 import { Problem } from "../components/Problem.tsx";
@@ -44,7 +45,8 @@ const SITE_USE_LABELS = {
   menu: "menu.title",
 } as const;
 
-const TRASH_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const TRASH_KEEP_DAYS = 30;
+const TRASH_KEEP_MS = TRASH_KEEP_DAYS * 24 * 60 * 60 * 1000;
 const SEARCH_DELAY_MS = 250;
 
 interface Upload {
@@ -443,13 +445,50 @@ function MediaScreen({ me }: { me: Me }) {
       </p>
 
       {!list.data && <Waiting query={list} />}
-      {items?.length === 0 && (
-        <p className="dashed mt-5 px-6 py-12 text-center text-muted">
-          <FormattedMessage
-            id={trashed ? "list.emptyTrash" : search ? "media.noMatches" : "media.empty"}
-          />
-        </p>
-      )}
+      {items?.length === 0 &&
+        (search ? (
+          <EmptyState
+            icon="search"
+            title={<FormattedMessage id="media.noMatches" />}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setTyped("");
+                  setSearch("");
+                  // This button goes with what it says, and focus shouldn't go with it.
+                  document.getElementById(searchId)?.focus();
+                }}
+                className={textLinkClass}
+              >
+                <FormattedMessage id="list.clearSearch" />
+              </button>
+            }
+          >
+            <FormattedMessage id="media.noMatches.hint" />
+          </EmptyState>
+        ) : trashed ? (
+          <EmptyState icon="trash" title={<FormattedMessage id="list.emptyTrash" />}>
+            <FormattedMessage id="list.emptyTrash.hint" values={{ days: TRASH_KEEP_DAYS }} />
+          </EmptyState>
+        ) : (
+          <EmptyState
+            dropZone
+            drawing="media"
+            title={<FormattedMessage id="media.empty" />}
+            action={
+              <button
+                type="button"
+                onClick={() => picker.current?.click()}
+                className={primaryButtonClass}
+              >
+                <FormattedMessage id="media.choose" />
+              </button>
+            }
+          >
+            <FormattedMessage id="media.empty.hint" />
+          </EmptyState>
+        ))}
 
       <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(9.5rem,100%),1fr))] gap-4 empty:hidden sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] sm:gap-5">
         {items?.map((item) => (

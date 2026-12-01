@@ -160,7 +160,14 @@ export function MediaPicker({
         )}
         {items?.length === 0 && (
           <p className="text-muted">
-            <FormattedMessage id={search ? "media.noMatches" : "picker.empty"} />
+            {search ? (
+              <>
+                <FormattedMessage id="media.noMatches" />{" "}
+                <FormattedMessage id="media.noMatches.hint" />
+              </>
+            ) : (
+              <FormattedMessage id="picker.empty" />
+            )}
           </p>
         )}
         <ul className="grid grid-cols-2 gap-x-4 gap-y-5 empty:hidden sm:grid-cols-3 md:grid-cols-4">

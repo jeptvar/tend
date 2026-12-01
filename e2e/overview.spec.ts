@@ -416,7 +416,7 @@ test.describe("the lists of posts and pages", () => {
     signedIn,
   }) => {
     await page.goto(`${signedIn.base}/admin/posts`);
-    await expect(page.getByText("No posts yet.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No posts yet")).toBeVisible();
     const search = page.getByRole("searchbox", { name: "Search posts by title" });
     await expect(search).toHaveCount(0);
     for (const title of ["Crème brûlée", "Rye", "Croissants"]) {
