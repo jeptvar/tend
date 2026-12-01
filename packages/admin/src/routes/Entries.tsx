@@ -187,6 +187,7 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
       me={me}
       screen={type === "post" ? "posts" : "pages"}
       width="wide"
+      intro={<FormattedMessage id={type === "post" ? "posts.intro" : "pages.intro"} />}
       actions={
         <button
           type="button"
@@ -314,7 +315,7 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
                 // The whole row leads to it, but for what's on top of it.
                 <Link
                   href={`${path}/${entry.id}`}
-                  className="text-lg leading-snug font-semibold [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-brand"
+                  className="text-lg leading-snug font-semibold [overflow-wrap:anywhere] underline-offset-4 after:absolute after:-inset-x-2.5 after:inset-y-1 after:rounded-xl hover:underline hover:after:bg-ink/4 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-brand"
                 >
                   {entry.title || <FormattedMessage id="list.untitled" />}
                 </Link>
