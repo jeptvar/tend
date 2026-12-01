@@ -41,6 +41,7 @@ export function editorExtensions(options: {
   onPickImage: ImageOptions["onPick"];
   onUploaded: ImageOptions["onUploaded"];
   onSectionRemoved: SectionOptions["onRemoved"];
+  onAddSection: SectionOptions["onAddSection"];
   canEditBusiness: boolean;
   slash: SlashOptions;
 }): Extensions {
@@ -74,6 +75,7 @@ export function editorExtensions(options: {
           SectionNode.configure({
             onRemoved: options.onSectionRemoved,
             onPickImage: options.onPickImage,
+            onAddSection: options.onAddSection,
             canEditBusiness: options.canEditBusiness,
           }),
         ]

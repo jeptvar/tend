@@ -313,6 +313,53 @@ describe("findChecks", () => {
     ]);
   });
 
+  test("a section's parts are at the level the site draws them, and a figure is no heading", () => {
+    const heading = (level: number, words: string) => ({
+      type: "heading",
+      attrs: { level },
+      content: words ? [text(words)] : [],
+    });
+    const section = (kind: string, ...content: unknown[]) => ({
+      type: "section",
+      attrs: { kind, preset: "1", tone: "none", align: "left" },
+      content,
+    });
+    const checks = (...content: unknown[]) =>
+      findChecks(cleanDoc({ content } as never), [], null).map(({ id }) => id);
+    // Numbers are figures, each with a line under it: nothing is skipped by starting there.
+    expect(checks(section("numbers", heading(3, "1987"), paragraph(text("Since"))))).toEqual([]);
+    // With no heading of their own, the parts' headings are the section's.
+    expect(
+      checks(
+        section("columns", heading(3, "One"), paragraph(text("First.")), heading(3, "Two")),
+        section(
+          "questions",
+          paragraph(text("Asked")),
+          heading(3, "Open?"),
+          paragraph(text("Yes.")),
+        ),
+      ),
+    ).toEqual([]);
+    // Under the section's heading they're a level down, where they were written.
+    expect(checks(section("columns", heading(2, "Three things"), heading(3, "One")))).toEqual([]);
+    // A heading with no words isn't one, so the parts under it are the section's still.
+    expect(
+      checks(section("columns", heading(2, ""), heading(3, "One"), heading(4, "Under it"))),
+    ).toEqual(["check.skippedHeading"]);
+    // In any other section, and on the page itself, a Subheading is what it says it is.
+    expect(checks(section("intro", heading(3, "Too deep")))).toEqual(["check.skippedHeading"]);
+    // What's found again is counted by where it comes among every heading, figures as well.
+    expect(
+      findChecks(
+        cleanDoc({
+          content: [section("numbers", heading(3, "1")), heading(2, "A"), heading(4, "B")],
+        } as never),
+        [],
+        null,
+      ),
+    ).toEqual([{ id: "check.skippedHeading", target: { kind: "heading", index: 2 } }]);
+  });
+
   test("points out links to what isn't on the site, or doesn't exist", () => {
     const doc = cleanDoc({ content: [paragraph(text("x")), link(`entry:${ID}`)] } as never);
     expect(linkedIds(doc)).toEqual([ID]);

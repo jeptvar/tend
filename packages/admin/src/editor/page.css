@@ -480,27 +480,186 @@ input.tend-caption:focus-visible {
     gap: 0.25rem 0.5rem;
     padding: 0.125rem 1rem 0.75rem;
   }
+}
 
+/* A choice among two or three: a picture of what each one does, with the chosen one raised. */
+
+.tend-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tend-choice-name {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.tend-choice-options {
+  display: inline-flex;
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+
+.tend-choice label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+/* The radio button is the whole of it, unseen. What shows is the picture lying over it. */
+.tend-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border-radius: 0.875rem;
+  appearance: none;
+  cursor: pointer;
+}
+
+.tend-choice input:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 1px;
+}
+
+.tend-choice label > span {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding-inline: 0.3125rem;
+  border-radius: 0.625rem;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.tend-choice input:hover + span {
+  color: var(--color-ink);
+}
+
+/* Ringed in the brand's colour as well as raised: a faint tint alone can't be told apart. */
+.tend-choice input:checked + span {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-brand);
+  color: var(--color-ink);
+}
+
+.tend-thumb {
+  width: 1.875rem;
+  height: 1.25rem;
+  fill: currentcolor;
+}
+
+.tend-thumb-photo {
+  opacity: 0.4;
+}
+
+.tend-thumb-faint {
+  opacity: 0.5;
+}
+
+.tend-thumb-over {
+  fill: var(--color-surface);
+}
+
+.tend-thumb-card {
+  fill: none;
+  stroke: currentcolor;
+  opacity: 0.55;
+}
+
+.tend-choice input:checked + span .tend-thumb-photo {
+  fill: var(--color-brand);
+  opacity: 1;
+}
+
+.tend-choice input:checked + span .tend-thumb-over {
+  fill: var(--color-on-brand);
+}
+
+/* The page's own three backgrounds. None is the page showing through, so it's struck through. */
+.tend-swatch {
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 32%, transparent);
+  border-radius: 50%;
+}
+
+.tend-swatch[data-tone="none"] {
+  background: linear-gradient(
+    135deg,
+    transparent calc(50% - 1px),
+    color-mix(in srgb, var(--color-ink) 45%, transparent) calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+.tend-swatch[data-tone="muted"] {
+  background: color-mix(in oklab, var(--tend-accent) 24%, var(--tend-paper));
+}
+
+.tend-swatch[data-tone="accent"] {
+  background: var(--tend-band);
+}
+
+.tend-section-remove {
+  color: var(--color-muted);
+}
+
+/* Under each section, on a line right across: the way to put another one after it. */
+.tend-section-add {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem max(1rem, var(--tend-pad) / 2);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+.tend-section-add::before,
+.tend-section-add::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+}
+
+.tend-section-add button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1.125rem;
+  border: 1px dashed var(--color-edge);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-brand-strong);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.tend-section-add button:hover {
+  border-style: solid;
+  border-color: var(--color-brand);
+}
+
+.tend-section-add button:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* On a phone, each choice is under its name, and they're side by side as far as they fit. */
+@container (width < 40rem) {
   .tend-section-choices {
+    gap: 0.375rem 0.75rem;
+  }
+
+  .tend-choice {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.25rem 0.5rem;
-  }
-
-  .tend-section-choices > button {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-
-  .tend-section-choices > label {
-    display: grid;
-    gap: 0.125rem;
-    min-width: 0;
-  }
-
-  .tend-section-choices select {
-    width: 100%;
-    min-width: 0;
+    gap: 0;
   }
 }
 
@@ -516,6 +675,21 @@ input.tend-caption:focus-visible {
 
 .tend-section[data-align="center"] .tend-section-words {
   text-align: center;
+}
+
+.tend-section-words {
+  --tend-quiet: var(--color-muted);
+  --tend-mark: var(--tend-accent);
+  --tend-rule: var(--color-line);
+  --tend-soft: color-mix(in oklab, var(--tend-accent) 18%, var(--tend-paper));
+}
+
+.tend-section[data-tone="accent"] .tend-section-words,
+.tend-section[data-kind="intro"][data-layout="2"] .tend-section-words:has(> div > .node-image) {
+  --tend-quiet: currentcolor;
+  --tend-mark: currentcolor;
+  --tend-rule: color-mix(in srgb, currentcolor 35%, transparent);
+  --tend-soft: color-mix(in srgb, currentcolor 20%, transparent);
 }
 
 .tend-section[data-tone="muted"] :is(.tend-section-words, .tend-section-details) {
@@ -901,4 +1075,501 @@ input.tend-caption:focus-visible {
     .tend-caption {
     width: calc(100% - 1.5rem);
   }
+}
+
+/* In a Picture and text section, a list of points is ticked off. */
+.tend-section[data-kind="pictureText"] .tend-section-words > div > ul {
+  padding-inline-start: 0;
+  list-style: none;
+  text-align: start;
+}
+
+.tend-section[data-kind="pictureText"] .tend-section-words > div > ul > li {
+  position: relative;
+  margin-block: 0.5rem;
+  padding-inline-start: 2.25rem;
+}
+
+.tend-section[data-kind="pictureText"] .tend-section-words > div > ul > li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.2em;
+  inset-inline-start: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--tend-soft);
+}
+
+.tend-section[data-kind="pictureText"] .tend-section-words > div > ul > li::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(0.2em + 0.3125rem);
+  inset-inline-start: 0.5625rem;
+  width: 0.375rem;
+  height: 0.6875rem;
+  border: solid var(--tend-mark);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+/*
+ * Side by side, and Numbers. A part starts at a Subheading, or at the picture straight before
+ * one, and everything up to the next start is its. Where there's room, and two to four of
+ * them, each part is a column of its own, with what opens the section right across above them.
+ */
+.tend-section:is([data-kind="columns"], [data-kind="numbers"]) .tend-section-words > div {
+  column-gap: 1.5rem;
+
+  & > * {
+    break-inside: avoid;
+  }
+
+  & > :not(h3, h3 ~ *, .node-image:has(+ h3)) {
+    column-span: all;
+  }
+
+  /* Room under what opens the section, which is the same above every part. */
+  & > :not(h3, h3 ~ *, .node-image:has(+ h3)):is(:has(+ h3), :has(+ .node-image + h3)) {
+    padding-bottom: 1.75rem;
+  }
+
+  & > :is(.node-image:has(+ h3), h3:not(.node-image + h3)) {
+    margin-top: 0;
+  }
+
+  /* Every part after the first starts a new column, or is a little under the one before it.
+     Asked of the first as well, Safari leaves the first column empty and the last part hangs
+     off the edge. */
+  & > h3 ~ :is(.node-image:has(+ h3), h3:not(.node-image + h3)) {
+    margin-top: 1.75rem;
+    break-before: column;
+  }
+
+  /* One under another, a part is no wider than it would be on the site. */
+  & > :is(h3, h3 ~ *, .node-image:has(+ h3)) {
+    max-width: 26rem;
+  }
+
+  & > :not(h3, h3 ~ *, .node-image:has(+ h3), .tend-label):is(p, ul, ol) {
+    color: var(--tend-quiet);
+  }
+
+  & > h3 {
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+
+  & > h3 ~ :is(p, ul, ol) {
+    color: var(--tend-quiet);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+
+  /* A button is its words and an arrow, as it is in a part on the site. */
+  & > .node-button {
+    display: block;
+    margin-inline-end: 0;
+  }
+
+  & > .node-button .tend-button {
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.25rem;
+    background: none;
+    color: var(--tend-mark);
+    font-size: 1rem;
+  }
+
+  /* A caption has no place over a card or beside a figure: only one that's there is shown. */
+  & input.tend-caption:placeholder-shown {
+    display: none;
+  }
+
+  /* A photo is cut to one shape, and a drawing or a logo is shown whole and small. */
+  & [data-shown="part"] .tend-picture {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  & [data-shown="mark"] .tend-picture {
+    width: auto;
+    max-width: 100%;
+    max-height: 4.5rem;
+    border-radius: 0;
+    object-fit: contain;
+  }
+
+  /* What can be done to a picture shows when it's pointed at or chosen, not all the time. */
+  & .tend-over[data-always] {
+    opacity: 0;
+  }
+
+  & .tend-image:is(:hover, :focus-within) .tend-over,
+  & .tend-image[data-chosen] .tend-over {
+    opacity: 1;
+  }
+}
+
+.tend-section:is([data-kind="columns"], [data-kind="numbers"])[data-align="center"]
+  .tend-section-words
+  > div {
+  & [data-shown="mark"] .tend-picture {
+    margin-inline: auto;
+  }
+
+  & > :is(h3, h3 ~ *, .node-image:has(+ h3)) {
+    margin-inline: auto;
+  }
+}
+
+@container (width >= 40rem) {
+  .tend-section:is([data-kind="columns"], [data-kind="numbers"])
+    .tend-section-words
+    > div:has(> h3:nth-of-type(2)):not(:has(> h3:nth-of-type(3))) {
+    column-count: 2;
+  }
+
+  .tend-section:is([data-kind="columns"], [data-kind="numbers"])
+    .tend-section-words
+    > div:has(> h3:nth-of-type(3)):not(:has(> h3:nth-of-type(4))) {
+    column-count: 3;
+  }
+
+  .tend-section:is([data-kind="columns"], [data-kind="numbers"])
+    .tend-section-words
+    > div:has(> h3:nth-of-type(2)):not(:has(> h3:nth-of-type(4)))
+    > :is(h3, h3 ~ *, .node-image:has(+ h3)) {
+    max-width: none;
+  }
+
+  .tend-section:is([data-kind="columns"], [data-kind="numbers"])
+    .tend-section-words
+    > div:has(> h3:nth-of-type(2)):not(:has(> h3:nth-of-type(4)))
+    > h3
+    ~ :is(.node-image:has(+ h3), h3:not(.node-image + h3)) {
+    margin-top: 0;
+  }
+}
+
+@container (width >= 56rem) {
+  .tend-section:is([data-kind="columns"], [data-kind="numbers"])
+    .tend-section-words
+    > div:has(> h3:nth-of-type(4)):not(:has(> h3:nth-of-type(5))) {
+    column-count: 4;
+  }
+
+  .tend-section:is([data-kind="columns"], [data-kind="numbers"])
+    .tend-section-words
+    > div:has(> h3:nth-of-type(4)):not(:has(> h3:nth-of-type(5)))
+    > :is(h3, h3 ~ *, .node-image:has(+ h3)) {
+    max-width: none;
+  }
+
+  .tend-section:is([data-kind="columns"], [data-kind="numbers"])
+    .tend-section-words
+    > div:has(> h3:nth-of-type(4)):not(:has(> h3:nth-of-type(5)))
+    > h3
+    ~ :is(.node-image:has(+ h3), h3:not(.node-image + h3)) {
+    margin-top: 0;
+  }
+}
+
+/* On cards, unless the layout is the one without: every line of a part carries its share. */
+.tend-section[data-kind="columns"][data-layout="1"] .tend-section-words > div {
+  & > :is(h3, h3 ~ *, .node-image:has(+ h3)) {
+    margin-top: 0;
+    padding: 0.375rem 1.25rem;
+    border-inline: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    --tend-quiet: var(--color-muted);
+    --tend-mark: var(--tend-accent);
+  }
+
+  & > :is(.node-image:has(+ h3), h3:not(.node-image + h3)) {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-line);
+    border-start-start-radius: 1rem;
+    border-start-end-radius: 1rem;
+  }
+
+  & > h3 ~ :is(.node-image:has(+ h3), h3:not(.node-image + h3)) {
+    margin-top: 1.75rem;
+  }
+
+  & > :is(h3, h3 ~ *):is(:last-child, :has(+ .node-image + h3), :not(.node-image):has(+ h3)) {
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--color-line);
+    border-end-start-radius: 1rem;
+    border-end-end-radius: 1rem;
+  }
+
+  /* A photo fills the top of its card. Its own corners are rounded, not cut off by the card:
+     Safari stops drawing a picture that's cut off in the first of several columns. */
+  & > .node-image:has(+ h3):has([data-shown="part"]) {
+    padding: 0 0 0.5rem;
+  }
+
+  & > .node-image:has(+ h3) [data-shown="part"] .tend-picture {
+    border-radius: calc(1rem - 1px) calc(1rem - 1px) 0 0;
+  }
+
+  & > h3 ~ :is(p, ul, ol) {
+    color: var(--tend-quiet);
+  }
+
+  & > .node-button .tend-button:focus-visible {
+    outline-color: var(--color-brand);
+  }
+}
+
+/* Numbers: each figure very large, under a line. */
+.tend-section[data-kind="numbers"] .tend-section-words > div > h3 {
+  padding-top: 1.25rem;
+  border-top: 2px solid var(--tend-mark);
+  color: var(--tend-mark);
+  font-family: var(--tend-font-display, var(--tend-font-heading, var(--font-sans)));
+  font-size: clamp(2rem, 1.25rem + 2cqi, 2.75rem);
+  line-height: 1;
+}
+
+.tend-section[data-kind="numbers"] .tend-section-words > div > h3 ~ :is(p, ul, ol) {
+  color: inherit;
+}
+
+/* Big quote: what was said, set large, then the face and name of whoever said it. */
+.tend-section[data-kind="quote"] .tend-section-words > div {
+  & > blockquote {
+    max-width: 46rem;
+    padding: 0;
+    border: 0;
+    font-size: clamp(1.5rem, 1.15rem + 2cqi, 2.375rem);
+    font-weight: var(--tend-heading-weight, 700);
+    line-height: 1.2;
+    letter-spacing: var(--tend-heading-tracking, -0.02em);
+    text-wrap: balance;
+  }
+
+  & > blockquote::before {
+    content: "\201c";
+    display: block;
+    height: 0.5em;
+    color: var(--tend-mark);
+    font-size: 2.4em;
+    line-height: 1;
+  }
+
+  & > blockquote ~ p {
+    margin-top: 0.125rem;
+    color: var(--tend-quiet);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  & > blockquote ~ p:not(blockquote ~ p ~ p) {
+    margin-top: 1.5rem;
+    color: inherit;
+    font-size: 1.0625rem;
+    font-weight: 650;
+  }
+
+  & > .node-image {
+    width: 5.5rem;
+    margin-top: 1.5rem;
+  }
+
+  & > .node-image + p:not(blockquote ~ p ~ p) {
+    margin-top: 0.75rem;
+  }
+
+  & .tend-picture {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  & .ProseMirror-focused .tend-image[data-chosen] .tend-image-frame,
+  & .tend-image[data-chosen] .tend-image-frame {
+    border-radius: 50%;
+  }
+
+  /* What can be done to it is wider than a face, so it reaches out to one side. */
+  & .tend-over {
+    inset-inline-start: 0;
+    max-width: min(34rem, 100cqi - 2 * var(--tend-pad));
+    transform: none;
+  }
+
+  & .tend-over[data-always] {
+    opacity: 0;
+  }
+
+  & .tend-image:is(:hover, :focus-within) .tend-over,
+  & .tend-image[data-chosen] .tend-over {
+    opacity: 1;
+  }
+
+  & .tend-undescribed {
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    white-space: nowrap;
+  }
+
+  & input.tend-caption:placeholder-shown {
+    display: none;
+  }
+}
+
+.tend-section[data-kind="quote"][data-align="center"] .tend-section-words > div {
+  & > :is(blockquote, .node-image) {
+    margin-inline: auto;
+  }
+
+  & .tend-over {
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+  }
+
+  & .tend-undescribed {
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+/*
+ * Questions: each Subheading is one, and what's under it is its answer. Here they're all
+ * open, to be written. On the site each opens when it's pressed.
+ */
+.tend-section[data-kind="questions"] .tend-section-words > div {
+  & > h3 {
+    position: relative;
+    max-width: 48rem;
+    margin-top: 0;
+    padding-block: 1.125rem 0.25rem;
+    padding-inline-end: 2.5rem;
+    border-top: 1px solid var(--tend-rule);
+    font-size: 1.25rem;
+    line-height: 1.3;
+    text-align: start;
+  }
+
+  & > h3::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 1.625rem;
+    inset-inline-end: 0.5rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: solid var(--tend-mark);
+    border-width: 0 2px 2px 0;
+    rotate: 225deg;
+  }
+
+  & > h3 ~ :not(h3) {
+    max-width: 48rem;
+    margin-top: 0.375rem;
+    color: var(--tend-quiet);
+    text-align: start;
+  }
+
+  & > :is(h2, h4) ~ :is(p, ul, ol):not(h3 ~ *) {
+    color: var(--tend-quiet);
+  }
+
+  /* Room between what opens the section and its first question, when they're one above the other. */
+  & > :not(h3) + h3:not(h3 ~ h3) {
+    margin-top: 1.75rem;
+  }
+
+  & > h3 ~ :not(h3):is(:last-child, :has(+ h3)),
+  & > h3:is(:last-child, :has(+ h3)) {
+    padding-bottom: 1.125rem;
+  }
+
+  & > :is(h3, h3 ~ *):last-child {
+    border-bottom: 1px solid var(--tend-rule);
+  }
+}
+
+.tend-section[data-kind="questions"][data-align="center"]
+  .tend-section-words
+  > div
+  > :is(h3, h3 ~ *) {
+  margin-inline: auto;
+}
+
+/* What opens it is beside the questions, where there's room for both. */
+@container (width >= 48rem) {
+  .tend-section[data-kind="questions"][data-layout="1"]
+    .tend-section-words
+    > div:has(> h3):not(:has(> h3:first-child)) {
+    display: flow-root;
+
+    & > :not(h3, h3 ~ *) {
+      float: inline-start;
+      clear: inline-start;
+      width: 34%;
+      text-align: start;
+    }
+
+    & > :is(h3, h3 ~ *) {
+      max-width: none;
+      margin-inline: 40% 0;
+    }
+
+    & > :not(h3) + h3:not(h3 ~ h3) {
+      margin-top: 0;
+    }
+  }
+}
+
+/* Next step: a line and a button, as large as a section's heading. */
+.tend-section[data-kind="cta"] .tend-section-words > div {
+  & > h2 {
+    max-width: 24ch;
+    font-size: clamp(1.875rem, 1.35rem + 2.4cqi, 2.75rem);
+  }
+
+  & > p {
+    max-width: 38rem;
+    font-size: 1.1875rem;
+  }
+}
+
+.tend-section[data-kind="cta"][data-align="center"] .tend-section-words > div > :is(h2, p) {
+  margin-inline: auto;
+}
+
+/*
+ * A label: a short line straight before a section's own heading, small capitals behind a short
+ * rule, as on the site. The editor marks it (nodes.tsx), by the rule the site draws it by.
+ * Last here, so that no kind of section's own paragraphs undo it.
+ */
+.tend-section .tend-section-words > div > p.tend-label {
+  max-width: none;
+  color: var(--tend-mark);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tend-section .tend-section-words > div > p.tend-label::before,
+.tend-section[data-align="center"] .tend-section-words > div > p.tend-label::after {
+  content: "";
+  display: inline-block;
+  width: 2rem;
+  height: 2px;
+  margin-inline-end: 0.75rem;
+  border-radius: 2px;
+  background: currentcolor;
+  vertical-align: 0.3em;
+}
+
+/* In the middle, it has a rule either side, so its words are in the middle too. */
+.tend-section[data-align="center"] .tend-section-words > div > p.tend-label::after {
+  margin-inline: 0.75rem 0;
 }

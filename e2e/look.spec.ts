@@ -177,8 +177,12 @@ test.describe("what's being written", () => {
       },
     });
     await page.goto(`${signedIn.base}/admin/pages/${entry.id}`);
-    const layout = page.getByLabel("Layout");
-    await expect(layout.locator("option")).toHaveText(["Standard", "Tall"]);
+    const layout = page.getByRole("radiogroup", { name: "Layout" });
+    const layouts = () =>
+      layout
+        .getByRole("radio")
+        .evaluateAll((all) => all.map((each) => each.getAttribute("aria-label")));
+    await expect.poll(layouts).toEqual(["Standard", "Tall"]);
     await page.getByRole("button", { name: "Add a photo" }).click();
     await page
       .getByRole("dialog", { name: "Add an image" })
@@ -187,10 +191,7 @@ test.describe("what's being written", () => {
     await expect(body(page)).toBeFocused();
     const image = body(page).locator("img").first();
     await expect(image).toHaveAttribute("alt", "Loaves");
-    await expect(layout.locator("option")).toHaveText([
-      "Photo beside the words",
-      "Photo behind the words",
-    ]);
+    await expect.poll(layouts).toEqual(["Photo beside the words", "Photo behind the words"]);
     await expect(page.getByRole("button", { name: "Add a photo" })).toHaveCount(0);
 
     const words = body(page).locator("h2");
@@ -200,7 +201,7 @@ test.describe("what's being written", () => {
     expect((await box(words)).x + (await box(words)).width).toBeLessThanOrEqual(
       (await box(image)).x,
     );
-    await layout.selectOption("Photo behind the words");
+    await layout.getByRole("radio", { name: "Photo behind the words" }).check();
     await expect
       .poll(async () => {
         const [inner, outer] = [await box(words), await box(image)];

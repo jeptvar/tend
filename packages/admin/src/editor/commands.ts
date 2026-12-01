@@ -1,5 +1,17 @@
 import type { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import type { IconName } from "../components/icons.tsx";
+import { SECTION_KINDS, type SectionKind, type Words } from "./sections.tsx";
+
+export interface InsertHelpers {
+  askForButton: () => void;
+  /** Asks for a picture, then puts it in, or hands it to `use` when given. */
+  askForImage: (use?: (mediaId: string) => void) => void;
+  /** Shows every kind of section, to pick one. */
+  askForSection: () => void;
+  /** The admin's own words, for what a new section starts with. */
+  words: Words;
+}
 
 export interface InsertItem {
   id: string;
@@ -7,15 +19,10 @@ export interface InsertItem {
   /** More words people might type for this, in the "/" menu. */
   keywords: string;
   pagesOnly?: boolean;
+  /** A kind of section, which the Insert button reaches through the picker instead. */
+  section?: boolean;
   /** Whether it worked. Some things can't go where the cursor is, like a quote in a bullet. */
-  run: (
-    editor: Editor,
-    helpers: {
-      askForButton: () => void;
-      /** Asks for a picture, then puts it in, or hands it to `use` when given. */
-      askForImage: (use?: (mediaId: string) => void) => void;
-    },
-  ) => boolean;
+  run: (editor: Editor, helpers: InsertHelpers) => boolean;
 }
 
 /** Steps out of any lists and quotes, so a big block doesn't leave an empty line behind. */
@@ -27,27 +34,77 @@ function liftOutOfContainers(editor: Editor): void {
   }
 }
 
-/** Puts a big block after the top-level one the cursor's in, replacing it if that's empty. */
-export function insertAtTopLevel(editor: Editor, content: Record<string, unknown>): boolean {
-  liftOutOfContainers(editor);
-  const { $from } = editor.state.selection;
-  const block = $from.node(1);
-  const isEmptyParagraph = block?.type.name === "paragraph" && block.content.size === 0;
-  const position = block
-    ? isEmptyParagraph
-      ? $from.before(1)
-      : $from.after(1)
-    : editor.state.doc.content.size;
-  const range = isEmptyParagraph ? { from: position, to: $from.after(1) } : position;
-  return (
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(range, content)
-      // Into the first thing inside it, ready to type.
-      .setTextSelection(position + 2)
-      .run()
-  );
+/**
+ * Puts a big block after the top-level one the cursor's in, replacing it if that's empty, or
+ * at `at` when the place is given. The cursor is left in its first line, ready to type, with
+ * that line's words chosen if it has some to type over.
+ */
+export function insertAtTopLevel(
+  editor: Editor,
+  content: Record<string, unknown>,
+  at?: number,
+): boolean {
+  let position: number;
+  let range: number | { from: number; to: number };
+  if (at === undefined) {
+    liftOutOfContainers(editor);
+    const { $from } = editor.state.selection;
+    const block = $from.node(1);
+    const isEmptyParagraph = block?.type.name === "paragraph" && block.content.size === 0;
+    position = block
+      ? isEmptyParagraph
+        ? $from.before(1)
+        : $from.after(1)
+      : editor.state.doc.content.size;
+    range = isEmptyParagraph ? { from: position, to: $from.after(1) } : position;
+  } else {
+    position = Math.min(at, editor.state.doc.content.size);
+    range = position;
+  }
+  return editor
+    .chain()
+    .focus()
+    .insertContentAt(range, content)
+    .command(({ tr }) => {
+      const added = tr.doc.nodeAt(position);
+      let from: number | undefined;
+      let size = 0;
+      added?.descendants((node, offset) => {
+        if (from === undefined && node.isTextblock) {
+          from = position + offset + 2;
+          size = node.content.size;
+        }
+        return from === undefined;
+      });
+      if (from !== undefined) tr.setSelection(TextSelection.create(tr.doc, from, from + size));
+      return true;
+    })
+    .run();
+}
+
+/**
+ * Adds a section of one kind, where the cursor is or at `at`. A picture beside words has its
+ * picture chosen first, so the section never sits there with nothing in it.
+ */
+export function insertSection(
+  editor: Editor,
+  kind: SectionKind,
+  helpers: Pick<InsertHelpers, "askForImage" | "words">,
+  at?: number,
+): boolean {
+  const make = (mediaId?: string) => ({
+    type: "section",
+    attrs: { kind: kind.kind, preset: kind.preset, tone: kind.tone, align: kind.align },
+    content: [
+      ...(mediaId ? [{ type: "image", attrs: { mediaId } }] : []),
+      ...kind.start(helpers.words),
+    ],
+  });
+  if (kind.pictureFirst) {
+    helpers.askForImage((mediaId) => insertAtTopLevel(editor, make(mediaId), at));
+    return true;
+  }
+  return insertAtTopLevel(editor, make(), at);
 }
 
 /** Everything that can be added, in the "/" menu and behind the Insert button. */
@@ -125,51 +182,27 @@ export const INSERT_ITEMS: InsertItem[] = [
       return true;
     },
   },
+  // Every kind of section at once, drawn, for someone who doesn't know their names yet.
   {
-    id: "intro",
-    icon: "intro",
-    keywords: "big intro section hero welcome banner top",
+    id: "section",
+    icon: "section",
+    keywords: "section block part band row layout design",
     pagesOnly: true,
-    run: (editor) =>
-      insertAtTopLevel(editor, {
-        type: "section",
-        attrs: { kind: "intro", preset: "1", tone: "none", align: "left" },
-        content: [{ type: "heading", attrs: { level: 2 } }, { type: "paragraph" }],
-      }),
-  },
-  {
-    id: "pictureText",
-    icon: "pictureText",
-    keywords: "picture text image photo side beside section columns",
-    pagesOnly: true,
-    // The picture comes first, so the section never sits there with nothing in it.
-    run: (editor, { askForImage }) => {
-      askForImage((mediaId) =>
-        insertAtTopLevel(editor, {
-          type: "section",
-          attrs: { kind: "pictureText", preset: "1", tone: "none", align: "left" },
-          content: [
-            { type: "image", attrs: { mediaId } },
-            { type: "heading", attrs: { level: 2 } },
-            { type: "paragraph" },
-          ],
-        }),
-      );
+    run: (_editor, { askForSection }) => {
+      askForSection();
       return true;
     },
   },
-  {
-    id: "contact",
-    icon: "contact",
-    keywords: "contact hours opening address phone email map location business visit find",
-    pagesOnly: true,
-    run: (editor) =>
-      insertAtTopLevel(editor, {
-        type: "section",
-        attrs: { kind: "contact", preset: "1", tone: "none", align: "left" },
-        content: [{ type: "heading", attrs: { level: 2 } }, { type: "paragraph" }],
-      }),
-  },
+  ...SECTION_KINDS.map(
+    (kind): InsertItem => ({
+      id: kind.id,
+      icon: kind.icon,
+      keywords: kind.keywords,
+      pagesOnly: true,
+      section: true,
+      run: (editor, helpers) => insertSection(editor, kind, helpers),
+    }),
+  ),
 ];
 
 /**

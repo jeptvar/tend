@@ -19,6 +19,13 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Theme** | The files that draw the site | Template, skin |
 | **Section** | A part of a page with its own background | Block, component |
 | **Big intro** | The big words at the top of a page | Hero, banner |
+| **Side by side** | A section with two to four things in a row | Columns, cards, grid, features |
+| **Numbers** | A section with a few figures, set large | Stats, counters, metrics |
+| **Big quote** | A section with what someone said about you | Testimonial, review block |
+| **Questions** | A section whose answers open when pressed | FAQ, accordion |
+| **Next step** | A section with one line and one button | Call to action, CTA, banner |
+| **Part** | One of the things in a section: a card, a figure or a question | Item, column, card |
+| **Label** | The short line above a section's heading | Eyebrow, kicker, overline |
 | **Address** | Where something is: a page's, or the site's | URL, slug, permalink, path |
 | **Summary** | A sentence or two about it | Excerpt, meta description |
 | **Describe this image** | What's in a picture, for people who can't see it | Alt text |

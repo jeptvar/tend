@@ -102,6 +102,12 @@ const DRAWINGS = {
   ),
   intro: <path d="M4 5h16v14H4zM7.5 10h7M7.5 13.5h4.5" />,
   pictureText: <path d="M4 6h8v12H4zM15 8h5M15 12h5M15 16h3" />,
+  section: <path d="M4 5h16v5.5H4zM4 13.5h16V19H4z" />,
+  columns: <path d="M3.5 6H9v12H3.5zM15 6h5.5v12H15zM9 6h6v12H9" />,
+  numbers: <path d="M9.5 5 7.5 19M16.5 5l-2 14M5 9.5h14.5M4.5 14.5H19" />,
+  nextStep: <path d="M4 8h16v8H4zM8.5 12h6.5M12.5 9.8l2.5 2.2-2.5 2.2" />,
+  alignLeft: <path d="M4 6h16M4 12h10M4 18h13" />,
+  alignCenter: <path d="M4 6h16M7 12h10M5.5 18h13" />,
   contact: (
     <>
       <path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z" />

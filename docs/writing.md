@@ -21,7 +21,28 @@ What you write stays off your site until you publish it. While you write, it's i
 
 **Tables** are for prices, opening hours and the like: words, a paragraph or more in each cell. A new one has a row of headings and two columns. **Tab** goes to the next cell, and from the last one adds a row. In a table, the toolbar's table button adds and removes rows and columns, or the whole table. On a phone the columns share the width equally.
 
-**Sections** are for pages: **Big intro**, **Picture and text**, and **Contact & hours**. Each has two layouts, three backgrounds and two alignments, in the bar above it, and the arrows beside its name move it up or down the page. **Add a photo** gives a Big intro the photo the page opens with, beside the words or behind them. Contact & hours shows the business details from Settings, so you change them in one place.
+## Sections
+
+**Sections** are for pages. Each goes right across the page, with a background of its own. Choose **Insert**, then **Section**, to see a drawing of every kind, or **Add a section** under one that's there to put the next one after it. Most start with words to type over.
+
+| Section | What it's for |
+|---|---|
+| **Big intro** | What a page opens with: a headline, a few words and a button, with a photo beside the words or behind them |
+| **Picture and text** | A photo beside a few words. A bulleted list in one is ticked off |
+| **Side by side** | Two to four things in a row, such as what you sell or who's on the team. Each can have a photo, a line or two, and a button |
+| **Numbers** | A few figures, set large, each with a line about it |
+| **Big quote** | What someone said about you, with their name and, if you like, their face |
+| **Questions** | Each one opens to its answer when a visitor presses it |
+| **Next step** | One line and one button on a band of colour, for what to do next |
+| **Contact & hours** | The business details from Settings, so you change them in one place |
+
+The bar above a section shows its choices as pictures: how it's laid out, where there are two ways, its background (none, soft or bold), and whether its words are on the left or in the middle. The arrows beside its name move it up or down the page. The button at the end of the bar removes it, and **Undo** brings it back.
+
+- **A label.** A short line, sixty letters at most, straight before a section's heading shows as a small label above it, such as "What we do".
+- **Parts.** In Side by side, Numbers and Questions, each **Subheading** starts a part: a card, a figure or a question. What's under it, down to the next Subheading, is its. **Add another** puts one at the end, and deleting a part's words takes it out. As many sit in a row as there's room for, four at most.
+- **Photos in parts.** **Add a photo** gives the part the cursor is in a photo at the top of its card. A small picture, or a drawing or logo with see-through parts, is shown whole and small instead, never stretched.
+- **A button in a part** shows as its words and an arrow, and the whole card leads where it goes.
+- **Add a photo** also gives a Big intro the photo the page opens with, and a Big quote the face of whoever said it.
 
 ## Photos
 
