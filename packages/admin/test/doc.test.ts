@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { findChecks, linkedIds } from "../src/editor/checks.ts";
-import { cleanDoc, docToText, isAllowedHref } from "../src/lib/doc.ts";
+import { cleanDoc, docToText, isAllowedHref, LABEL_LENGTH, leadText } from "../src/lib/doc.ts";
 import { toHref } from "../src/lib/href.ts";
 
 function paragraph(...content: unknown[]) {
@@ -161,6 +161,63 @@ describe("docToText", () => {
       ],
     } as never);
     expect(docToText(doc)).toBe("Title\n\nOne\nTwo\n\nPoint\n\nGo");
+  });
+});
+
+describe("leadText", () => {
+  const heading = (words: string) => ({
+    type: "heading",
+    attrs: { level: 2 },
+    content: words ? [text(words)] : [],
+  });
+  const section = (...content: unknown[]) => ({
+    type: "section",
+    attrs: { kind: "intro", preset: "1", tone: "none", align: "left" },
+    content,
+  });
+  const lead = (...content: unknown[]) => leadText(cleanDoc({ content } as never));
+
+  test("is the first paragraph's words, and not a section's label above its heading", () => {
+    expect(
+      lead(section(paragraph(text("Bakery")), heading("Bread"), paragraph(text("Baked nightly.")))),
+    ).toBe("Baked nightly.");
+    // Without a heading after it, or with one that says nothing, a line is just a line.
+    expect(lead(section(paragraph(text("Only words"))))).toBe("Only words");
+    expect(lead(section(paragraph(text("Before nothing")), heading("")))).toBe("Before nothing");
+    // Only the line straight before the first heading is a label.
+    expect(lead(section(paragraph(text("One")), paragraph(text("Two")), heading("Three")))).toBe(
+      "One",
+    );
+    expect(lead(paragraph(text("On the page")), section(heading("Later")))).toBe("On the page");
+  });
+
+  test("a sentence isn't a label, and neither is the line before a part's Subheading", () => {
+    const sixty = "Sixty letters and spaces, which is as long as a label can be";
+    expect(sixty).toHaveLength(LABEL_LENGTH);
+    const after = paragraph(text("After the heading."));
+    expect(lead(section(paragraph(text(sixty)), heading("Bread"), after))).toBe(
+      "After the heading.",
+    );
+    expect(lead(section(paragraph(text(`${sixty}!`)), heading("Bread"), after))).toBe(`${sixty}!`);
+    const part = { type: "heading", attrs: { level: 3 }, content: [text("Sourdough")] };
+    for (const kind of ["columns", "numbers", "questions"]) {
+      const withParts = (...content: unknown[]) => ({
+        type: "section",
+        attrs: { kind, preset: "1", tone: "none", align: "left" },
+        content,
+      });
+      // The line before the first part is the section's own words.
+      expect(lead(withParts(paragraph(text("What we bake")), part, after)), kind).toBe(
+        "What we bake",
+      );
+      // Above the section's own heading, it's a label.
+      expect(
+        lead(withParts(paragraph(text("What we bake")), heading("Three things"), part, after)),
+        kind,
+      ).toBe("After the heading.");
+    }
+    // Where a section has no parts, a Subheading is its own heading like any other.
+    expect(lead(section(paragraph(text("Open today")), part, after))).toBe("After the heading.");
   });
 });
 

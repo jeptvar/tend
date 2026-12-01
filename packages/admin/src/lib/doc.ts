@@ -39,7 +39,16 @@ export function isAllowedHref(href: string): boolean {
 
 const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike", "code"]);
 const BUTTON_LABEL_LIMIT = 200;
-const SECTION_KINDS = new Set(["intro", "pictureText", "contact"]);
+const SECTION_KINDS = new Set([
+  "intro",
+  "pictureText",
+  "contact",
+  "columns",
+  "numbers",
+  "quote",
+  "questions",
+  "cta",
+]);
 const SECTION_TONES = new Set(["none", "muted", "accent"]);
 const SECTION_ALIGNS = new Set(["left", "center"]);
 const IMAGE_SIZES = new Set(["normal", "wide", "full"]);
@@ -207,6 +216,42 @@ function blocksText(nodes: DocNode[]): string[] {
   );
 }
 
+/** The kinds of section whose Subheadings each start a part: a card, a figure or a question. */
+const WITH_PARTS = new Set(["columns", "numbers", "questions"]);
+/** Longer than this and a line is a sentence, not a label. */
+export const LABEL_LENGTH = 60;
+
+/**
+ * Which of a section's lines is its label: a short one straight before its own first heading,
+ * which the site shows small above it. A part's Subheading isn't the section's own. Given what
+ * each line is, so the editor and a saved document are read by one rule, which is the server's
+ * (content/render-doc.ts in tendcms). Null when it has none.
+ */
+export function labelAt(
+  kind: string,
+  lines: readonly { type: string; level?: number; words: string }[],
+): number | null {
+  const at = lines.findIndex((line) => line.type === "heading" && line.words.trim() !== "");
+  if (at <= 0 || (WITH_PARTS.has(kind) && lines[at]?.level === 3)) return null;
+  const before = lines[at - 1];
+  if (before?.type !== "paragraph") return null;
+  const words = before.words.trim();
+  return words !== "" && words.length <= LABEL_LENGTH ? at - 1 : null;
+}
+
+function labelOf(section: DocNode): DocNode | undefined {
+  const inside = section.content ?? [];
+  const at = labelAt(
+    String(section.attrs?.kind),
+    inside.map((node) => ({
+      type: node.type,
+      level: Number(node.attrs?.level),
+      words: nodeText(node),
+    })),
+  );
+  return at === null ? undefined : inside[at];
+}
+
 /** The first paragraph's words: the server's rule for an automatic summary. */
 export function leadText(doc: Doc): string {
   const find = (nodes: DocNode[]): string => {
@@ -215,7 +260,9 @@ export function leadText(doc: Doc): string {
         const words = nodeText(node).trim();
         if (words) return words;
       } else if (node.type === "section") {
-        const words = find(node.content ?? []);
+        // Its label is a word or two above its heading, not what the page says first.
+        const label = labelOf(node);
+        const words = find((node.content ?? []).filter((each) => each !== label));
         if (words) return words;
       }
     }

@@ -84,6 +84,11 @@ const SECTION_CLASSES: Record<string, string> = {
   intro: "t-intro",
   pictureText: "t-picture-text",
   contact: "t-contact",
+  columns: "t-side",
+  numbers: "t-side t-numbers",
+  quote: "t-quote",
+  questions: "t-questions",
+  cta: "t-cta",
 };
 
 const IMAGE_SIZES = new Set(["normal", "wide", "full"]);
@@ -94,6 +99,69 @@ interface Within {
   preset: string | undefined;
   /** How many pictures it has had so far. */
   pictures: number;
+  /** Its label: the short line of words straight before its own first heading. */
+  label?: BlockNode | undefined;
+}
+
+function hasWords(block: BlockNode | undefined): boolean {
+  return (
+    (block?.type === "paragraph" || block?.type === "heading") &&
+    renderInline(block.content).text.trim() !== ""
+  );
+}
+
+function isSubheading(block: BlockNode | undefined): boolean {
+  return block?.type === "heading" && block.attrs?.level === 3;
+}
+
+/** The kinds of section whose Subheadings each start a part: a card, a figure or a question. */
+const WITH_PARTS = new Set(["columns", "numbers", "questions"]);
+/** Longer than this and a line is a sentence, which small capitals would make hard to read. */
+const LABEL_LENGTH = 60;
+
+/**
+ * A section's label: a short line straight before its first heading, which says what the
+ * section is about in a word or two. It's small, so the heading is still what's read first.
+ * The heading has to be the section's own: the line before a part's Subheading is the
+ * section's words, not a label for its first part.
+ */
+function labelOf(
+  blocks: readonly BlockNode[] | undefined,
+  kind: string | undefined,
+): BlockNode | undefined {
+  const list = blocks ?? [];
+  const at = list.findIndex((block) => block.type === "heading" && hasWords(block));
+  if (at <= 0 || (WITH_PARTS.has(kind ?? "") && isSubheading(list[at]))) return undefined;
+  const before = list[at - 1];
+  if (before?.type !== "paragraph") return undefined;
+  const words = renderInline(before.content).text.trim();
+  return words !== "" && words.length <= LABEL_LENGTH ? before : undefined;
+}
+
+/**
+ * The parts of a section that puts things side by side, or opens them one by one. Each starts
+ * at a Subheading, with the picture straight before it when pictures belong to parts. What
+ * comes before the first is the section's own opening. So a part needs no block of its own:
+ * it's as long as what's written under its heading.
+ */
+function partsOf(
+  blocks: readonly BlockNode[] | undefined,
+  withPictures: boolean,
+): { opening: BlockNode[]; parts: BlockNode[][] } {
+  const list = blocks ?? [];
+  const opening: BlockNode[] = [];
+  const parts: BlockNode[][] = [];
+  let current = opening;
+  list.forEach((block, index) => {
+    const itsPicture = withPictures && block.type === "image" && isSubheading(list[index + 1]);
+    const afterItsPicture = withPictures && list[index - 1]?.type === "image";
+    if (itsPicture || (isSubheading(block) && !afterItsPicture)) {
+      current = [];
+      parts.push(current);
+    }
+    current.push(block);
+  });
+  return { opening, parts };
 }
 
 /**
@@ -103,6 +171,9 @@ interface Within {
  */
 function pictureSize(chosen: string, within: Within | undefined): string {
   if (within?.kind === "pictureText") return "half";
+  // One of several side by side, and the face of whoever said something.
+  if (within?.kind === "columns" || within?.kind === "numbers") return "item";
+  if (within?.kind === "quote") return "face";
   if (within?.kind === "intro") {
     within.pictures++;
     if (within.pictures > 1) return "normal";
@@ -198,7 +269,11 @@ function renderBlocks(
       case "paragraph": {
         const inline = renderInline(block.content);
         if (inline.text.trim() === "") break;
-        html.push(`<p>${inline.html}</p>`);
+        html.push(
+          block === section?.label
+            ? `<p class="t-label">${inline.html}</p>`
+            : `<p>${inline.html}</p>`,
+        );
         text.push(inline.text);
         break;
       }
@@ -309,7 +384,77 @@ function renderBlocks(
           `t-tone-${escapeHtml(tone ?? "none")}`,
           `t-align-${escapeHtml(align ?? "left")}`,
         ];
-        let inner = child(block.content, { kind, preset, pictures: 0 });
+        const within: Within = {
+          kind,
+          preset,
+          pictures: 0,
+          label: labelOf(block.content, kind),
+        };
+        let inner: string;
+        if (kind === "columns" || kind === "numbers" || kind === "questions") {
+          const { opening, parts } = partsOf(block.content, kind !== "questions");
+          const start = child(opening, within);
+          // Under the section's own heading, each part's is the next level down. Without one,
+          // they're the section's headings, so nobody going by headings finds a level missing.
+          const level = opening.some((each) => each.type === "heading" && hasWords(each)) ? 3 : 2;
+          const drawn = parts
+            .map((part, index) => {
+              const at = part.findIndex(isSubheading);
+              const heading = part[at] as Extract<BlockNode, { type: "heading" }>;
+              const words = renderInline(heading.content);
+              const before = child(part.slice(0, at), within);
+              if (words.text.trim() !== "") text.push(words.text);
+              const after = child(part.slice(at + 1), within);
+              if (kind === "questions") {
+                // A question with no words is only its answer, which nothing would open.
+                if (words.text.trim() === "") return after;
+                return `<details class="t-question"${index === 0 ? " open" : ""}><summary><h${level}>${words.html}</h${level}></summary>${after ? `<div class="t-answer">${after}</div>` : ""}</details>`;
+              }
+              // A figure isn't a heading: it's said with the line under it, as one thing.
+              const title =
+                words.text.trim() === ""
+                  ? ""
+                  : kind === "numbers"
+                    ? `<p class="t-figure">${words.html}</p>`
+                    : `<h${level}>${words.html}</h${level}>`;
+              const all = [before, title, after].filter(Boolean).join("\n");
+              return all ? `<div class="t-item">${all}</div>` : "";
+            })
+            .filter(Boolean)
+            .join("");
+          const list = drawn
+            ? `<div class="${kind === "questions" ? "t-questions-list" : "t-items"}">${drawn}</div>`
+            : "";
+          const head =
+            kind === "questions" && start ? `<div class="t-questions-head">${start}</div>` : start;
+          inner = [head, list].filter(Boolean).join("\n");
+        } else if (kind === "quote") {
+          // Whoever said it, the picture and the lines straight after their words, are kept
+          // together, so a theme can put a face beside a name.
+          const all = block.content ?? [];
+          const said = all.findIndex((each) => each.type === "blockquote");
+          let end = said + 1;
+          while (said !== -1 && (all[end]?.type === "image" || all[end]?.type === "paragraph")) {
+            end++;
+          }
+          const by = said === -1 ? [] : all.slice(said + 1, end);
+          const before = child(said === -1 ? all : all.slice(0, said + 1), within);
+          const face = child(
+            by.filter((each) => each.type === "image"),
+            within,
+          );
+          const who = child(
+            by.filter((each) => each.type === "paragraph"),
+            within,
+          );
+          const after = said === -1 ? "" : child(all.slice(end), within);
+          const whoever = face + (who ? `<div class="t-quote-who">${who}</div>` : "");
+          inner = [before, whoever ? `<div class="t-quote-by">${whoever}</div>` : "", after]
+            .filter(Boolean)
+            .join("\n");
+        } else {
+          inner = child(block.content, within);
+        }
         // Contact & hours shows the business details from Settings, filled in when the page
         // is shown, so they're typed once and are the same everywhere.
         if (kind === "contact") inner += "<tend-business></tend-business>";
@@ -330,9 +475,11 @@ function renderBlocks(
  * renderDoc's output changes for any document. Tend then renders every published version
  * again when it starts (content/rerender.ts), so the change, an escaping fix above all,
  * reaches pages that are already on the site. A test in content.test.ts fails until it's
- * raised. 3: pictures as wide as the words, one after another, are put together.
+ * raised. 3: pictures as wide as the words, one after another, are put together. 4: a
+ * section's label, sections whose parts sit side by side or open one by one, and who a Quote
+ * quotes.
  */
-export const RENDER_VERSION = 3;
+export const RENDER_VERSION = 4;
 
 export function renderDoc(doc: Doc): RenderedDoc {
   const out: RenderedDoc = { html: "", text: "" };
@@ -353,7 +500,9 @@ export function leadText(doc: Doc): string {
         const words = renderInline(block.content).text.trim();
         if (words) return words;
       } else if (block.type === "section") {
-        const words = find(block.content);
+        // A section's label is a word or two above its heading, not what the page says first.
+        const label = labelOf(block.content, block.attrs?.kind);
+        const words = find(block.content?.filter((each) => each !== label));
         if (words) return words;
       }
     }

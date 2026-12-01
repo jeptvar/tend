@@ -9,7 +9,16 @@ const MAX_DEPTH = 40;
 const MAX_NODES = 100_000;
 
 const HEADING_LEVELS = new Set([2, 3, 4]);
-const SECTION_KINDS = new Set(["intro", "pictureText", "contact"]);
+const SECTION_KINDS = new Set([
+  "intro",
+  "pictureText",
+  "contact",
+  "columns",
+  "numbers",
+  "quote",
+  "questions",
+  "cta",
+]);
 const SECTION_TONES = new Set(["none", "muted", "accent"]);
 const SECTION_ALIGNS = new Set(["left", "center"]);
 const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike", "code"]);
@@ -77,7 +86,7 @@ export interface ListItem {
 }
 
 export interface SectionAttrs {
-  kind: "intro" | "pictureText" | "contact";
+  kind: "intro" | "pictureText" | "contact" | "columns" | "numbers" | "quote" | "questions" | "cta";
   preset: string;
   tone: "none" | "muted" | "accent";
   align: "left" | "center";

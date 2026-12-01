@@ -26,9 +26,15 @@ const SIZES: Record<string, string> = {
   cover: "(min-width: 82rem) 76rem, 100vw",
   // One of two side by side. Each in a gallery is given its own, from the rest of its row.
   gallery: "(min-width: 82rem) 38rem, (min-width: 46rem) 50vw, 100vw",
+  // In one of the parts of a Side by side section, which are as wide as a post's card.
+  item: "(min-width: 82rem) 24rem, (min-width: 46rem) 46vw, 100vw",
+  // A drawing or a logo in a part, which is given its own, from how tall it's shown.
+  mark: "8rem",
+  // Whoever a Big quote quotes, small and round.
+  face: "5rem",
 };
 /** Pictures in the text, which get a frame and can have a caption. */
-const IN_TEXT = new Set(["normal", "half", "wide", "full", "gallery"]);
+const IN_TEXT = new Set(["normal", "half", "wide", "full", "gallery", "item", "mark", "face"]);
 
 /**
  * Pictures side by side are as tall as each other in a row, and uncropped, so a row of wide
@@ -48,6 +54,13 @@ const TALLEST_ROW_REM = 38;
  */
 const WORDS_WIDTH = 672;
 const LOGO_HEIGHT_PX = 48;
+/**
+ * In one of a section's parts, a photo fills the top of its card, cropped to one shape. A picture
+ * narrower than a part is, or one with see-through parts, is a drawing or a logo: it's shown
+ * whole and no taller than this, Meadow's 4.5rem, rather than blown up and cropped.
+ */
+const PART_WIDTH = 384;
+const MARK_HEIGHT_PX = 72;
 /** The size browsers that ignore srcset get. */
 const FALLBACK_WIDTH = 960;
 
@@ -243,7 +256,10 @@ export function resolveMediaPlaceholders(
     const widths = mediaWidths(item);
 
     const requested = attributes.get("data-size") ?? "normal";
-    const size = requested === "logo" || requested in SIZES ? requested : "normal";
+    const known = requested === "logo" || requested in SIZES ? requested : "normal";
+    // Media keeps no colour for a picture with see-through parts, which is how one is told.
+    const size =
+      known === "item" && (item.width < PART_WIDTH || !item.dominantColor) ? "mark" : known;
     const alt = altText(attributes, item);
     const fallback = widths.filter((width) => width <= FALLBACK_WIDTH).pop() ?? widths[0];
     const src = `${origin}${variantUrl(item, fallback as number)}`;
@@ -252,7 +268,9 @@ export function resolveMediaPlaceholders(
       attributes.get("data-sizes") ??
       (size === "logo"
         ? `${Math.round((LOGO_HEIGHT_PX * item.width) / item.height)}px`
-        : (SIZES[size] as string));
+        : size === "mark"
+          ? `${Math.min(item.width, Math.round((MARK_HEIGHT_PX * item.width) / item.height))}px`
+          : (SIZES[size] as string));
     const asked = attributes.get("data-priority");
     const eager = asked ? asked === "high" : first && size !== "logo";
     if (size !== "logo") first = false;

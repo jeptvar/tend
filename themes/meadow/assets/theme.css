@@ -865,9 +865,33 @@ h5 {
 
 .t-intro,
 .t-picture-text,
-.t-contact {
+.t-contact,
+.t-side,
+.t-quote,
+.t-questions,
+.t-cta {
   grid-column: full;
   padding: var(--tend-space) var(--tend-side);
+}
+
+/*
+ * What's quiet in a section, what's picked out in the accent's colour, and the lines and soft
+ * shapes in it. On the accent colour itself they all come from the colour of its words, since
+ * neither grey nor the accent can be read there.
+ */
+.t-body {
+  --t-quiet: var(--tend-muted);
+  --t-mark: var(--tend-link);
+  --t-rule: var(--tend-line);
+  --t-soft: var(--tend-tint-strong);
+}
+
+.t-tone-accent,
+.t-intro[data-preset="2"]:has(> .t-image) {
+  --t-quiet: currentcolor;
+  --t-mark: currentcolor;
+  --t-rule: color-mix(in srgb, currentcolor 35%, transparent);
+  --t-soft: color-mix(in srgb, currentcolor 20%, transparent);
 }
 
 /* Two with the page's own colour, one after the other, have one gap between them, not two. */
@@ -884,16 +908,49 @@ h5 {
   margin-block-start: var(--tend-space);
 }
 
-:is(.t-intro, .t-picture-text, .t-contact) > :is(p, ul, ol, pre, blockquote):not(.t-button-row) {
+:is(.t-intro, .t-picture-text, .t-contact, .t-side, .t-quote, .t-questions, .t-cta)
+  > :is(p, ul, ol, pre, blockquote):not(.t-button-row, .t-label) {
   margin-block: 0 1em;
 }
 
-:is(.t-intro, .t-picture-text, .t-contact) > :is(h2, h3, h4) {
+:is(.t-intro, .t-picture-text, .t-contact, .t-side, .t-quote, .t-questions, .t-cta)
+  > :is(h2, h3, h4) {
   margin-block: 0 0.5em;
 }
 
 :is(.t-picture-text, .t-contact) > :is(p, ul, ol) {
   font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
+}
+
+/*
+ * A label: the line before a section's first heading, which says in a word or two what the
+ * section is. Small capitals behind a short rule, so the heading is still what's read first.
+ */
+.t-body .t-label {
+  margin-block: 0 1.125rem;
+  color: var(--t-mark);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.t-label::before,
+.t-align-center .t-label::after {
+  content: "";
+  display: inline-block;
+  width: 2rem;
+  height: 2px;
+  margin-inline-end: 0.75rem;
+  border-radius: 2px;
+  background: currentcolor;
+  vertical-align: 0.3em;
+}
+
+/* In the middle, it has a rule either side, so its words are in the middle too. */
+.t-align-center .t-label::after {
+  margin-inline: 0.75rem 0;
 }
 
 .t-tone-muted {
@@ -954,7 +1011,7 @@ h5 {
   line-height: 1.04;
 }
 
-.t-intro > :is(p, ul, ol):not(.t-button-row) {
+.t-intro > :is(p, ul, ol):not(.t-button-row, .t-label) {
   max-width: min(var(--t-words), 34rem);
   font-size: clamp(1.1875rem, 1.05rem + 0.75vw, 1.5rem);
   line-height: 1.5;
@@ -1263,6 +1320,47 @@ h5 {
   padding-inline: max(var(--tend-gutter), (100% - var(--tend-text)) / 2);
 }
 
+/* A list of points is ticked off, each tick on a soft round of the accent's colour. */
+.t-picture-text > ul {
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+
+.t-picture-text.t-align-center > ul {
+  display: table;
+  margin-inline: auto;
+}
+
+.t-picture-text > ul > li {
+  position: relative;
+  margin-block-end: 0.625rem;
+  padding-inline-start: 2.25rem;
+}
+
+.t-picture-text > ul > li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.2em;
+  inset-inline-start: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--t-soft);
+}
+
+.t-picture-text > ul > li::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(0.2em + 0.3125rem);
+  inset-inline-start: 0.5625rem;
+  width: 0.375rem;
+  height: 0.6875rem;
+  border: solid var(--t-mark);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
 @media (min-width: 46rem) {
   .t-picture-text:has(> .t-image) {
     display: grid;
@@ -1275,6 +1373,15 @@ h5 {
 
   .t-picture-text:has(> .t-image) > * {
     grid-column: 2;
+  }
+
+  .t-picture-text:has(> .t-image) > ul {
+    display: block;
+    margin-inline: 0;
+  }
+
+  .t-picture-text:has(> .t-image) > .t-label::after {
+    content: none;
   }
 
   .t-picture-text > .t-image {
@@ -1475,12 +1582,524 @@ h5 {
     grid-column: 1;
   }
 
+  .t-contact[data-preset="2"]:has(> .t-business) > .t-label::after {
+    content: none;
+  }
+
   .t-contact[data-preset="2"] > .t-business {
     grid-column: 2;
     grid-row: 1 / -1;
     align-self: start;
     margin-block-start: 0;
   }
+}
+
+/*
+ * Side by side: what the section opens with, then its parts in a row, as many as fit and four
+ * at most. Each part is a card unless the section's layout is the open one. A photo fills the
+ * top of its card; a small picture, or a drawing or logo with see-through parts, is shown whole.
+ */
+
+.t-side > h2,
+.t-cta > h2 {
+  max-width: 24ch;
+}
+
+:is(.t-side, .t-cta) > :is(p, ul, ol):not(.t-label, .t-button-row) {
+  max-width: 38rem;
+  font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+}
+
+.t-side > :is(p, ul, ol):not(.t-label, .t-button-row) {
+  color: var(--t-quiet);
+}
+
+.t-side > .t-image {
+  max-width: 24rem;
+}
+
+:is(.t-side, .t-quote, .t-cta).t-align-center > :not(.t-items, .t-button-row, .t-quote-by) {
+  margin-inline: auto;
+}
+
+:is(.t-side, .t-quote, .t-cta).t-align-center > .t-button-row {
+  margin-inline: 0.375rem;
+}
+
+.t-items {
+  --t-gap: clamp(1.25rem, 2.5vw, 2rem);
+  /* How many are in a row. */
+  --t-across: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--t-across), minmax(0, 1fr));
+  gap: var(--t-gap);
+}
+
+.t-side > * + .t-items {
+  margin-block-start: clamp(2rem, 4vw, 3.25rem);
+}
+
+/* One by itself isn't stretched right across. */
+.t-items:has(> :only-child) {
+  grid-template-columns: minmax(0, 30rem);
+}
+
+.t-align-center > .t-items {
+  justify-content: center;
+}
+
+/*
+ * As many in a row as there's room for, four at most, and never one left over where the rest
+ * could have shared: three wait until there's room for three, four are two and two before
+ * they're four, and five or six are in threes.
+ */
+@media (min-width: 36rem) {
+  .t-items {
+    --t-across: 2;
+  }
+}
+
+@media (min-width: 36rem) and (max-width: 47.99rem) {
+  .t-items:has(> :nth-child(3):last-child) {
+    --t-across: 1;
+  }
+}
+
+@media (min-width: 48rem) {
+  .t-items:has(> :nth-child(3)) {
+    --t-across: 3;
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 66.99rem) {
+  .t-items:has(> :nth-child(4):last-child) {
+    --t-across: 2;
+  }
+}
+
+@media (min-width: 67rem) {
+  .t-items:has(> :nth-child(4)) {
+    --t-across: 4;
+  }
+
+  .t-items:has(> :nth-child(5)):not(:has(> :nth-child(7))),
+  .t-items:has(> :nth-child(9):last-child) {
+    --t-across: 3;
+  }
+}
+
+.t-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--t-pad, 0);
+}
+
+.t-side:not(.t-numbers, [data-preset="2"]) .t-item {
+  --t-pad: clamp(1.375rem, 2.2vw, 1.875rem);
+  --t-quiet: var(--tend-muted);
+  --t-mark: var(--tend-link);
+  --t-soft: var(--tend-tint-strong);
+  position: relative;
+  overflow: clip;
+  border: 1px solid var(--tend-line);
+  border-radius: calc(var(--tend-radius) + 0.25rem);
+  background: var(--tend-card);
+  box-shadow: 0 1px 2px rgb(40 25 10 / 4%);
+  color: var(--tend-ink);
+}
+
+/* Their level follows the page's outline, but they look the same at every level. */
+.t-item > :is(h2, h3, h4) {
+  margin-block: 0 0.5rem;
+  font-size: clamp(1.3125rem, 1.2rem + 0.5vw, 1.5625rem);
+  line-height: 1.2;
+}
+
+.t-item > :is(p, ul, ol, blockquote):not(.t-button-row, .t-figure) {
+  margin-block: 0 0.75rem;
+  color: var(--t-quiet);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.t-item > blockquote {
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.t-item > :last-child {
+  margin-block-end: 0;
+}
+
+.t-item > .t-image {
+  margin: 0 0 1.25rem;
+}
+
+.t-item > .t-size-item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.t-item > .t-size-item:first-child {
+  margin: calc(-1 * var(--t-pad, 0px)) calc(-1 * var(--t-pad, 0px)) max(var(--t-pad, 0px), 1.25rem);
+  overflow: clip;
+}
+
+.t-side:not([data-preset="2"]) .t-item > .t-size-item:first-child img {
+  border-radius: 0;
+}
+
+.t-item > .t-size-item:first-child figcaption {
+  padding-inline: var(--t-pad, 0);
+}
+
+.t-size-mark img {
+  width: auto;
+  max-height: 4.5rem;
+  margin-inline: 0;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+.t-align-center .t-size-mark img {
+  margin-inline: auto;
+}
+
+/* A button in a part is its words and an arrow, at the foot of the card, however much is above. */
+.t-item > .t-button-row {
+  margin: auto 0 0;
+  padding-block-start: 0.5rem;
+}
+
+.t-item .t-button {
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--t-mark);
+  font-size: 1rem;
+}
+
+.t-item .t-button::after {
+  content: "\2192";
+}
+
+/* The arrow is for the eye. Where a browser can be told so, it isn't read out. */
+@supports (content: "x" / "") {
+  .t-item .t-button::after {
+    content: "\2192" / "";
+  }
+}
+
+.t-item .t-button:hover {
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.3em;
+}
+
+.t-side:not(.t-numbers, [data-preset="2"]) .t-item :focus-visible {
+  outline-color: var(--tend-accent);
+}
+
+/* With one button, the whole card leads where it goes, and shows it has the focus all round. */
+.t-side:not(.t-numbers, [data-preset="2"])
+  .t-item:not(:has(> .t-button-row ~ .t-button-row))
+  .t-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.t-side:not(.t-numbers, [data-preset="2"])
+  .t-item:not(:has(> .t-button-row ~ .t-button-row))
+  .t-button:focus-visible {
+  outline-color: transparent;
+}
+
+.t-side:not(.t-numbers, [data-preset="2"])
+  .t-item:not(:has(> .t-button-row ~ .t-button-row)):has(.t-button:focus-visible) {
+  outline: 3px solid var(--tend-accent);
+  outline-offset: 4px;
+}
+
+.t-tone-accent.t-side:not(.t-numbers, [data-preset="2"]) .t-item:has(.t-button:focus-visible) {
+  outline-color: var(--tend-on-band);
+}
+
+.t-item a:not(.t-button) {
+  position: relative;
+  z-index: 1;
+}
+
+.t-side:not(.t-numbers, [data-preset="2"]) .t-item:has(.t-button):hover {
+  border-color: color-mix(in oklab, var(--tend-accent) 35%, var(--tend-line));
+  box-shadow: var(--tend-shadow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .t-item {
+    transition:
+      box-shadow 0.25s,
+      translate 0.25s,
+      border-color 0.25s;
+  }
+
+  .t-item > .t-size-item:first-child img {
+    transition: scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .t-item .t-button::after {
+    transition: translate 0.25s;
+  }
+
+  .t-side:not(.t-numbers, [data-preset="2"]) .t-item:has(.t-button):hover {
+    translate: 0 -3px;
+  }
+
+  .t-item:has(.t-button):hover > .t-size-item:first-child img {
+    scale: 1.035;
+  }
+
+  .t-item:hover .t-button::after {
+    translate: 0.25rem 0;
+  }
+}
+
+/* Numbers: each figure very large, under a line, with a few words about it. */
+
+.t-numbers .t-items {
+  gap: 2.5rem clamp(1.5rem, 4vw, 4rem);
+}
+
+/* Figures are narrower than cards, so four of them fit sooner. */
+@media (min-width: 60rem) {
+  .t-numbers .t-items:has(> :nth-child(4):last-child) {
+    --t-across: 4;
+  }
+}
+
+.t-numbers .t-item {
+  container-type: inline-size;
+  padding-block-start: 1.5rem;
+  border-block-start: 2px solid var(--t-mark);
+}
+
+.t-figure {
+  margin: 0 0 0.625rem;
+  color: var(--t-mark);
+  font-family: var(--tend-font-display);
+  font-size: clamp(2.5rem, 21cqi, 4.25rem);
+  font-weight: var(--tend-heading-weight);
+  line-height: 1;
+  letter-spacing: var(--tend-heading-tracking);
+}
+
+.t-numbers .t-item > :is(p, ul, ol):not(.t-figure, .t-button-row) {
+  color: inherit;
+}
+
+/* Big quote: what someone said, set large, then who said it, their face beside their name. */
+
+.t-body > .t-quote > blockquote {
+  max-width: 52rem;
+  margin-block: 0;
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3rem);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.t-quote > blockquote > :last-child {
+  margin-block-end: 0;
+}
+
+.t-quote > :is(h2, h3, h4) + blockquote {
+  margin-block-start: 1.5rem;
+}
+
+.t-quote-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 100%;
+  margin-block-start: clamp(1.75rem, 3vw, 2.5rem);
+  text-align: start;
+}
+
+.t-quote-by .t-image {
+  flex: none;
+  margin: 0;
+}
+
+.t-size-face img {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.t-quote-by figcaption {
+  margin-block-start: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.t-quote-who p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.t-quote-who p:first-child {
+  font-weight: 650;
+}
+
+.t-quote-who p + p {
+  color: var(--t-quiet);
+  font-size: 1rem;
+}
+
+.t-quote-by ~ :is(p, ul, ol):not(.t-button-row) {
+  margin-block-start: 1.5rem;
+}
+
+/*
+ * Questions: each opens to its answer when it's pressed, with no script, the first one open
+ * already. What the section opens with is beside them where there's room, or above them.
+ */
+
+.t-questions-head > :is(h2, h3, h4) {
+  margin-block: 0 0.5em;
+}
+
+.t-questions-head > :is(p, ul, ol):not(.t-label, .t-button-row) {
+  max-width: 28rem;
+  margin-block: 0 1em;
+  color: var(--t-quiet);
+}
+
+.t-questions-head > :last-child {
+  margin-block-end: 0;
+}
+
+.t-questions-list {
+  max-width: 48rem;
+  border-block-start: 1px solid var(--t-rule);
+  text-align: start;
+}
+
+.t-questions-head + .t-questions-list {
+  margin-block-start: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.t-questions.t-align-center > * {
+  margin-inline: auto;
+}
+
+.t-questions.t-align-center .t-questions-head > * {
+  margin-inline: auto;
+}
+
+.t-question {
+  border-block-end: 1px solid var(--t-rule);
+}
+
+.t-question > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 2.75rem;
+  padding-block: 1.125rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.t-question > summary::-webkit-details-marker {
+  display: none;
+}
+
+.t-question > summary > :is(h2, h3, h4) {
+  font-size: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.t-question > summary:hover > * {
+  color: var(--t-mark);
+}
+
+/* An arrow, which turns over while the answer shows, as the menu's does. */
+.t-question > summary::after {
+  content: "";
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin: -0.25rem 0.375rem 0 0;
+  border: solid var(--t-mark);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.t-question[open] > summary::after {
+  margin-block-start: 0.25rem;
+  rotate: 225deg;
+}
+
+.t-answer {
+  max-width: 42rem;
+  padding-block-end: 1.5rem;
+  color: var(--t-quiet);
+}
+
+.t-answer > :is(p, ul, ol, pre, blockquote, .t-table, .t-image) {
+  margin-block: 0 0.75em;
+}
+
+.t-answer > :last-child {
+  margin-block-end: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .t-question > summary::after {
+    transition: rotate 0.2s;
+  }
+}
+
+@media (min-width: 56rem) {
+  .t-questions:not([data-preset="2"]):has(> .t-questions-head) {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    column-gap: clamp(2.5rem, 6vw, 6rem);
+    align-items: start;
+    text-align: start;
+  }
+
+  .t-questions:not([data-preset="2"]) > .t-questions-head + .t-questions-list {
+    max-width: none;
+    margin-block-start: 0;
+  }
+
+  .t-questions:not([data-preset="2"]):has(> .t-questions-head) .t-questions-head > * {
+    margin-inline: 0;
+  }
+
+  .t-questions:not([data-preset="2"]) > .t-questions-head > .t-label::after {
+    content: none;
+  }
+}
+
+/* Call to action: a line and a button, as large as a section's heading, on whichever colour. */
+
+.t-cta > h2 {
+  font-size: clamp(2rem, 1.5rem + 2.5vw, 3.25rem);
+}
+
+.t-cta > .t-button-row {
+  margin-block-start: 1.25rem;
 }
 
 /* Posts: the newest across the page, then cards of one size, with or without a photo. */

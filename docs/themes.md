@@ -154,9 +154,20 @@ Meadow's are **Fraunces** (Classic) and **Nunito** (Friendly), both under the SI
 
 ## Sections
 
-What people put on pages has stable classes to style: `.t-intro`, `.t-picture-text` and `.t-contact`, with the background (`.t-tone-none`, `.t-tone-muted`, `.t-tone-accent`) and the alignment as classes on them, and the layout as `data-preset`. Meadow's `theme.css` shows them all.
+What people put on pages has stable classes to style: `.t-intro`, `.t-picture-text`, `.t-contact`, `.t-side` (Side by side, and Numbers with `.t-numbers` as well), `.t-quote` (Big quote), `.t-questions` and `.t-cta` (Next step). The background (`.t-tone-none`, `.t-tone-muted`, `.t-tone-accent`) and the alignment (`.t-align-left`, `.t-align-center`) are classes on them, and the layout is `data-preset`. Meadow's `theme.css` shows them all.
 
 A Big intro's first picture is the photo it opens with. Meadow puts it beside the words in layout 1, and behind them in layout 2, under a veil of one colour thick enough to read the words on any photo.
+
+People write a section as lines one after another, and Tend wraps what belongs together, so a theme can lay it out:
+
+| In | Tend writes | From |
+|---|---|---|
+| Any section | `<p class="t-label">` | A line of sixty letters or fewer straight before the section's first heading, unless that heading starts a part |
+| `.t-side` | `.t-items`, holding a `.t-item` for each part | Each Subheading and what's under it, with the picture straight before it. In Numbers the Subheading is a `<p class="t-figure">`, not a heading |
+| `.t-quote` | `.t-quote-by`, holding the face and then `.t-quote-who` | The picture and the lines straight after what was said |
+| `.t-questions` | `.t-questions-head`, then `.t-questions-list`, holding a `<details class="t-question">` for each question with its answer in `.t-answer` | What comes before the first Subheading, then each Subheading and what's under it. The first is `open` |
+
+A part's heading is an `<h3>` under the section's own heading, and an `<h2>` when the section has none, so the page's headings never skip a level. A button is the same `.t-button` everywhere: Meadow draws one in a `.t-item` as its words and an arrow, and lets the whole card lead where it goes when it's the only one.
 
 ## How a page opens
 
@@ -165,6 +176,8 @@ Meadow's `page`, `post`, `blog` and `tag` templates open with `.t-page-head`: th
 ## Pictures
 
 A picture in a post or page is a `<figure class="t-image">`, with its width as `t-size-normal`, `t-size-wide` or `t-size-full`, and its caption in `<figcaption>`. Two or more at Normal width, one after another, come as a `.t-gallery`, in rows (`.t-gallery-row`) that Tend chooses so that each is about as tall as the next. One narrower than Meadow's column of words, 672 px, stays on its own. Each picture in one is `t-size-gallery`, with `--tend-ratio`, its width over its height, and each row has `--tend-row`, its pictures' added up. In a flex row, `flex: var(--tend-ratio) 1 0` makes them as tall as each other, uncropped. Their `sizes` are for their share of Meadow's wide column.
+
+In a section, the section decides. A picture in one of a Side by side section's parts is `t-size-item`: a photo, which Meadow crops to fill the top of its card. One narrower than a part, 384 px, or with see-through parts, is `t-size-mark` instead: a drawing or a logo, which Meadow shows whole and no taller than 4.5rem. The face in a Big quote is `t-size-face`, small and round.
 
 ## Limits
 
