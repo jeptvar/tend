@@ -62,6 +62,53 @@ async function startBlank(page: Page, site: Site): Promise<void> {
   expect(reply.status()).toBe(201);
 }
 
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const boxes = (all: Locator): Promise<Box[]> =>
+  all.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x: Math.round(x), y: Math.round(y), width, height };
+    }),
+  );
+
+/** The boxes that share a top, as rows from the top down. */
+function inRows(all: Box[]): Box[][] {
+  const rows = new Map<number, Box[]>();
+  for (const box of all) rows.set(box.y, [...(rows.get(box.y) ?? []), box]);
+  return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+}
+
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** A phone's page has 16 px each side, and a strip of tabs 4 px inside its own edge. */
+const PHONE_EDGE = 16 + 4;
+
+/**
+ * That these take more than one row of a phone this wide, each row filled from one edge to
+ * the other, with every one of them big enough to press and nothing scrolling sideways.
+ */
+async function expectFilledRows(page: Page, parts: Locator, width: number): Promise<void> {
+  const where = `${new URL(page.url()).pathname} at ${width} px`;
+  await expect(parts.first(), where).toBeVisible();
+  const rows = inRows(await boxes(parts));
+  expect(rows.length, where).toBeGreaterThan(1);
+  for (const row of rows) {
+    const first = row[0] as Box;
+    const last = row.at(-1) as Box;
+    expect(first.x, where).toBeLessThanOrEqual(PHONE_EDGE + 1);
+    expect(last.x + last.width, where).toBeGreaterThanOrEqual(width - PHONE_EDGE - 1);
+    for (const box of row) expect(box.height, where).toBeGreaterThanOrEqual(44);
+  }
+  expect(await sideways(page), where).toBeLessThanOrEqual(0);
+}
+
 test.describe("what's being written", () => {
   test("is in the site's own fonts and colour", async ({ page, signedIn }) => {
     await setDesign(page, signedIn, { accent: "#8a4b1f", fonts: "classic" });
@@ -585,5 +632,23 @@ test.describe("a list with nothing in it", () => {
     await expect(page.getByRole("button", { name: /table\.jpg/ })).toBeVisible();
     await expect(inMedia).toHaveValue("");
     await expect(inMedia).toBeFocused();
+  });
+});
+
+test.describe("on a phone, a list's tabs", () => {
+  test("fill every row they take, are big enough to press, and nothing scrolls sideways", async ({
+    page,
+    signedIn,
+  }) => {
+    await createEntry(page, signedIn, { title: "Rye" });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${signedIn.base}/admin/posts`);
+      const tabs = page.getByRole("button", {
+        name: /^(All|Drafts|Scheduled|Published|Trash) \d/,
+      });
+      await expect(tabs).toHaveCount(5);
+      await expectFilledRows(page, tabs, width);
+    }
   });
 });
