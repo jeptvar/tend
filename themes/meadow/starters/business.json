@@ -20,6 +20,13 @@
       "width": 1600,
       "height": 1200,
       "color": "#d8d8c8"
+    },
+    "coffee": {
+      "file": "coffee.jpg",
+      "alt": "A cup of coffee beside two buns",
+      "width": 1600,
+      "height": 1200,
+      "color": "#c8b898"
     }
   },
   "entries": [
@@ -79,12 +86,42 @@
           {
             "type": "section",
             "attrs": {
-              "kind": "pictureText",
+              "kind": "columns",
               "preset": "1",
               "tone": "none",
               "align": "left"
             },
             "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "What we do"
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "The three things you're known for"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Say what you make, or what people come to you for, one thing to a card."
+                  }
+                ]
+              },
               {
                 "type": "image",
                 "attrs": {
@@ -94,12 +131,12 @@
               {
                 "type": "heading",
                 "attrs": {
-                  "level": 2
+                  "level": 3
                 },
                 "content": [
                   {
                     "type": "text",
-                    "text": "What you do"
+                    "text": "The first thing"
                   }
                 ]
               },
@@ -108,21 +145,10 @@
                 "content": [
                   {
                     "type": "text",
-                    "text": "Say what you make, or what people come to you for. Then swap this picture for one of your own."
+                    "text": "A line or two about it. Then swap the picture for one of your own."
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "type": "section",
-            "attrs": {
-              "kind": "pictureText",
-              "preset": "2",
-              "tone": "muted",
-              "align": "left"
-            },
-            "content": [
+              },
               {
                 "type": "image",
                 "attrs": {
@@ -132,12 +158,12 @@
               {
                 "type": "heading",
                 "attrs": {
-                  "level": 2
+                  "level": 3
                 },
                 "content": [
                   {
                     "type": "text",
-                    "text": "How it began"
+                    "text": "The second thing"
                   }
                 ]
               },
@@ -146,9 +172,118 @@
                 "content": [
                   {
                     "type": "text",
-                    "text": "People like to know who they're buying from. A few lines about you are enough."
+                    "text": "What it is, and who it's for."
                   }
                 ]
+              },
+              {
+                "type": "image",
+                "attrs": {
+                  "mediaId": "{picture:coffee}"
+                }
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 3
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "The third thing"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "If there are only two, take this one out. If there are four, add another."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "section",
+            "attrs": {
+              "kind": "quote",
+              "preset": "1",
+              "tone": "muted",
+              "align": "center"
+            },
+            "content": [
+              {
+                "type": "blockquote",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Something a customer said about you, in their own words."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Their name"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Who they are to you"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "section",
+            "attrs": {
+              "kind": "cta",
+              "preset": "1",
+              "tone": "accent",
+              "align": "center"
+            },
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Ready when you are"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Say what to do next, in a line, and where to do it."
+                  }
+                ]
+              },
+              {
+                "type": "button",
+                "attrs": {
+                  "href": "/contact",
+                  "label": "Get in touch"
+                }
               }
             ]
           },

@@ -65,20 +65,23 @@ describe("a site set up from a starting point", () => {
     const made = await makeApp();
     const owner = await setUp(made, { starter: "business" });
     const home = await html(made, "/");
-    expect(home.match(/<figure class="t-image/g)).toHaveLength(3);
+    expect(home.match(/<figure class="t-image/g)).toHaveLength(4);
     expect(home).toContain('<figure class="t-image t-size-full">');
+    // What it does, as three cards side by side, each with a photo at its top.
+    expect(home.match(/<div class="t-item"><figure class="t-image t-size-item">/g)).toHaveLength(3);
+    expect(home).toContain('<p class="t-label">What we do</p>');
     expect(home).not.toContain("{picture");
     expect(home).toContain("Welcome to Rise Bakery");
 
     const { media: list } = await (await owner.get("/api/admin/media")).json();
-    expect(list).toHaveLength(3);
+    expect(list).toHaveLength(4);
     for (const item of list) {
       expect(item.alt.length).toBeGreaterThan(10);
       const { uses } = await (await owner.get(`/api/admin/media/${item.id}/usage`)).json();
       expect(uses.map((use: { title: string }) => use.title)).toEqual(["Rise Bakery"]);
     }
     // Only their originals are kept at first. A size is made when it's asked for.
-    expect(filesIn(join(made.uploadsDir, "originals"))).toHaveLength(3);
+    expect(filesIn(join(made.uploadsDir, "originals"))).toHaveLength(4);
     expect(filesIn(join(made.uploadsDir, "variants"))).toEqual([]);
     const address = home.match(/\/media\/[^ "]+\/960\.webp/)?.[0] as string;
     const size = await made.app.request(`http://rise.example.com${address}`);
@@ -157,8 +160,9 @@ describe("a site set up from a starting point", () => {
       if (starter !== "portfolio") expect(home).toContain("Welcome to Rise Bakery");
       if (starter === "business") {
         // Every section is still there, and still says what it said.
-        expect(home.match(/<section /g)).toHaveLength(4);
-        expect(home).toContain("How it began");
+        expect(home.match(/<section /g)).toHaveLength(5);
+        expect(home.match(/<div class="t-item">/g)).toHaveLength(3);
+        expect(home).toContain("Ready when you are");
       }
       expect(made.orm.select().from(media).all()).toEqual([]);
     }
@@ -211,6 +215,6 @@ describe("a site set up from a starting point", () => {
     const start = { themeDir: defaultThemeDir, siteName: "Rise", now: 1, pictures: true };
     const [one, two] = [0, 1].map(() => loadStarter({ ...start, starter: "business" }));
     const ids = [one, two].flatMap((each) => each?.pictures.map(({ id }) => id));
-    expect(new Set(ids).size).toBe(6);
+    expect(new Set(ids).size).toBe(8);
   });
 });

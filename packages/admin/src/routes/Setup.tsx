@@ -482,10 +482,20 @@ function StarterPreview({ starter, siteName }: { starter: Starter; siteName: str
               <span className={`${line} w-[42cqw]`} />
               <span className="h-[7cqw] w-[24cqw] rounded-full bg-[#1f6f4a]" />
             </div>
-            <div className="grid grid-cols-3 gap-[4cqw] px-[6cqw] py-[3.5cqw]">
-              <span className={line} />
-              <span className={line} />
-              <span className={line} />
+            {/* What it does, as three cards side by side under the photo it opens with. */}
+            <div className="grid grid-cols-3 gap-[3cqw] px-[6cqw] py-[3.5cqw]">
+              {[bowl, leaves, coffee].map((picture) => (
+                <span
+                  key={picture}
+                  className="grid gap-[1.75cqw] overflow-hidden rounded-[2cqw] border border-[#2b2117]/12 bg-white pb-[2cqw]"
+                >
+                  <span
+                    className={`h-[11cqw] ${photo}`}
+                    style={{ backgroundImage: `url("${picture}")` }}
+                  />
+                  <span className={`${line} mx-[2cqw] w-3/5`} />
+                </span>
+              ))}
             </div>
           </>
         )}
