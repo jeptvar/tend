@@ -22,5 +22,11 @@
   "call": "Ligar para {phone}",
   "hours": "Horário",
   "closed": "Fechado",
-  "business_none": "A morada, o telefone e o horário aparecem aqui assim que forem adicionados nas Definições."
+  "business_none": "A morada, o telefone e o horário aparecem aqui assim que forem adicionados nas Definições.",
+  "password_needed": "Este site precisa de uma palavra-passe.",
+  "password_label": "Palavra-passe",
+  "password_button": "Abrir o site",
+  "password_wrong": "A palavra-passe não está correta. Verifique-a e tente novamente.",
+  "password_missing": "Introduza a palavra-passe para abrir o site.",
+  "password_wait": "Demasiadas tentativas. Aguarde alguns minutos e tente novamente."
 }

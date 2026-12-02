@@ -22,5 +22,11 @@
   "call": "Bel {phone}",
   "hours": "Openingstijden",
   "closed": "Gesloten",
-  "business_none": "Adres, telefoon en openingstijden staan hier zodra ze bij Instellingen zijn toegevoegd."
+  "business_none": "Adres, telefoon en openingstijden staan hier zodra ze bij Instellingen zijn toegevoegd.",
+  "password_needed": "Voor deze website is een wachtwoord nodig.",
+  "password_label": "Wachtwoord",
+  "password_button": "Website openen",
+  "password_wrong": "Dat wachtwoord klopt niet. Controleer het en probeer het opnieuw.",
+  "password_missing": "Vul het wachtwoord in om de website te openen.",
+  "password_wait": "Te veel pogingen. Wacht een paar minuten en probeer het dan opnieuw."
 }

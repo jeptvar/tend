@@ -1,6 +1,8 @@
+import { randomBytes } from "node:crypto";
 import type { Context } from "hono";
 import { z } from "zod";
 import { carrySignInOver } from "../../auth/current-user.ts";
+import { hashPassword, verifyPassword } from "../../auth/passwords.ts";
 import { isLocalAddress, type Platform } from "../../config.ts";
 import { isLivePath } from "../../content/entries.ts";
 import {
@@ -30,9 +32,15 @@ import {
 } from "../../content/settings.ts";
 import { statsSchema } from "../../content/stats.ts";
 import { countLivePostsWithTag, createTag, findTag, listTags } from "../../content/tags.ts";
-import { getSetting, type SiteSettings } from "../../db/repo/settings.ts";
+import { getSetting, putSetting, type SiteSettings } from "../../db/repo/settings.ts";
+import type { User } from "../../db/repo/users.ts";
 import { describeMenuItems, type MenuName, menuSetting } from "../../site/menus.ts";
 import type { SiteStyle } from "../../site/router.ts";
+import {
+  cleanSitePassword,
+  MAX_SITE_PASSWORD_LENGTH,
+  MIN_SITE_PASSWORD_LENGTH,
+} from "../../site/site-password.ts";
 import type { Themes } from "../../site/themes.ts";
 import { ApiError } from "../errors.ts";
 import { type AdminOptions, parseBody, type Routing, readJson } from "./routing.ts";
@@ -68,6 +76,17 @@ const STORED_AS: Record<SettingsName, SettingKey> = {
   code: "code_injection",
   stats: "visitor_stats",
 };
+
+/** Who can see the site, with the password to ask visitors for when one is being set. */
+const visibilityChangeSchema = visibilitySchema.extend({
+  password: z
+    .string()
+    .max(
+      MAX_SITE_PASSWORD_LENGTH,
+      `Use ${MAX_SITE_PASSWORD_LENGTH} characters or fewer for the password.`,
+    )
+    .optional(),
+});
 
 const tagSchema = z.object({
   name: z.string().max(60, "Use 60 characters or fewer for a tag."),
@@ -151,10 +170,71 @@ export function registerSiteRoutes(routing: Routing, options: SiteRouteOptions):
       };
     }
     const fallback = DEFAULTS[key as Exclude<SettingKey, "site">];
-    return {
-      value: { ...fallback, ...(stored?.value as object) },
-      ...versionJson(stored),
-    };
+    const value = { ...fallback, ...(stored?.value as object) };
+    if (name === "visibility") {
+      // Whether there's a password, and since when. Never the password: only its hash is kept.
+      const password = await getSetting(orm, "site_password");
+      return {
+        value,
+        hasPassword: password !== undefined,
+        passwordSetAt: password?.set_at ?? null,
+        ...versionJson(stored),
+      };
+    }
+    return { value, ...versionJson(stored) };
+  }
+
+  /**
+   * Who can see the site. The password visitors are asked for is set along with it, and only
+   * with it. It's kept apart from the setting, as a hash, so none of the setting's earlier
+   * versions has it and Undo takes back who can see the site, never a password.
+   */
+  async function saveVisibility(body: unknown, user: User) {
+    const { mode, password } = parseBody(visibilityChangeSchema, body);
+    const typed = mode === "password" ? cleanSitePassword(password ?? "") : "";
+    if (typed !== "") {
+      if (typed.length < MIN_SITE_PASSWORD_LENGTH) {
+        throw new ApiError(
+          400,
+          "needs_fixing",
+          `Use ${MIN_SITE_PASSWORD_LENGTH} characters or more for the password.`,
+          { field: "password" },
+        );
+      }
+      // Everyone it's given to would have theirs as well.
+      if (user.passwordHash && (await verifyPassword(user.passwordHash, typed))) {
+        throw new ApiError(400, "needs_fixing", "That's the password you sign in with.", {
+          field: "password",
+          fix: "Choose another. Everyone you give this one to would know yours.",
+        });
+      }
+    } else if (mode === "password" && !(await getSetting(orm, "site_password"))) {
+      throw new ApiError(400, "needs_fixing", "Type the password visitors will need.", {
+        field: "password",
+      });
+    }
+    const passwordChanged = typed !== "";
+    if (passwordChanged) {
+      putSetting(
+        orm,
+        "site_password",
+        {
+          hash: await hashPassword(typed),
+          id: randomBytes(12).toString("base64url"),
+          set_at: now(),
+        },
+        now(),
+        user.id,
+      );
+    }
+    const { saved } = await writeSetting(orm, {
+      key: "visibility",
+      value: { mode },
+      userId: user.id,
+      now: now(),
+    });
+    if (saved || passwordChanged) options.onSiteChanged();
+    return { ...(await settingJson("visibility")), saved, passwordChanged };
   }
 
   route("get", "/settings/:key", "settings:manage", async (c) =>
@@ -163,6 +243,7 @@ export function registerSiteRoutes(routing: Routing, options: SiteRouteOptions):
 
   route("put", "/settings/:key", "settings:manage", async (c, user) => {
     const name = settingsName(c);
+    if (name === "visibility") return c.json(await saveVisibility(await readJson(c), user));
     const value = parseBody(SETTINGS[name] as z.ZodType<unknown>, await readJson(c));
     const key = STORED_AS[name];
     // The site's address lives alongside its name, and isn't changed from here.

@@ -36,6 +36,7 @@ A page that isn't on your site any more leaves the menu by itself, and comes bac
 
 - **Everyone:** your site is open, and search engines can find it.
 - **Coming soon:** visitors see a page with your name and details. You still see the real site while you're signed in.
+- **Anyone with the password:** visitors are asked for a password you choose and pass on, for pages and for pictures and files. Whoever types it sees the site on that device for 30 days, or until you change it. To change it, type a new one under **New password for visitors**, and everyone is asked for the new one. It's one password for everyone who has it, so for what must stay private, choose **Only people signed in**.
 - **Only people signed in:** visitors are asked to sign in, for pages and for pictures and files.
 
 ## Search and sharing

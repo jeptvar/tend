@@ -757,7 +757,7 @@ test.describe("Settings", () => {
     }
   });
 
-  test("shows the three ways a site can be seen side by side only where each has room", async ({
+  test("shows the four ways a site can be seen two by two only where each has room", async ({
     page,
     signedIn,
   }) => {
@@ -765,10 +765,10 @@ test.describe("Settings", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`${signedIn.base}/admin/settings/general`);
       const ways = page.getByRole("group", { name: "Who can see your site" }).getByRole("radio");
-      await expect(ways).toHaveCount(3);
+      await expect(ways).toHaveCount(4);
       return new Set((await boxes(ways)).map((box) => box.x)).size;
     };
-    expect(await across(1440)).toBe(3);
+    expect(await across(1440)).toBe(2);
     // The same form is narrower beside the list of parts, so they're one under another.
     expect(await across(1280)).toBe(1);
   });

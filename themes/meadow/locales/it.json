@@ -22,5 +22,11 @@
   "call": "Chiama {phone}",
   "hours": "Orari",
   "closed": "Chiuso",
-  "business_none": "Indirizzo, telefono e orari compariranno qui una volta aggiunti nelle Impostazioni."
+  "business_none": "Indirizzo, telefono e orari compariranno qui una volta aggiunti nelle Impostazioni.",
+  "password_needed": "Per vedere questo sito serve una password.",
+  "password_label": "Password",
+  "password_button": "Apri il sito",
+  "password_wrong": "La password non è corretta. Controllala e riprova.",
+  "password_missing": "Inserisci la password per aprire il sito.",
+  "password_wait": "Troppi tentativi. Aspetta qualche minuto, poi riprova."
 }

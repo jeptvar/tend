@@ -619,6 +619,28 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(stranger, "coming soon");
     });
 
+    test("asking for the site's password has no accessibility violations, here or in Settings", async ({
+      page,
+      signedIn,
+      browser,
+    }) => {
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      await page.getByRole("radio", { name: /Anyone with the password/ }).check();
+      await expect(page.getByLabel("Password for visitors")).toBeVisible();
+      await expectNoViolations(page, "settings with a password");
+      await page.request.put(`${signedIn.base}/api/admin/settings/visibility`, {
+        data: { mode: "password", password: "bread-and-butter" },
+      });
+      const stranger = await (await browser.newContext({ colorScheme })).newPage();
+      await stranger.goto(`${signedIn.base}/`);
+      await expect(stranger.getByText("This site needs a password.")).toBeVisible();
+      await expectNoViolations(stranger, "password");
+      await stranger.getByLabel("Password").fill("bread-and-jam");
+      await stranger.getByRole("button", { name: "Open the site" }).click();
+      await expect(stranger.getByRole("alert")).toBeVisible();
+      await expectNoViolations(stranger, "password, after a wrong one");
+    });
+
     test("Media's details and the picture dialogs have no accessibility violations", async ({
       page,
       signedIn,

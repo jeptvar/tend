@@ -18,7 +18,7 @@ export interface Me {
     addressFrom: "set" | "confirmed" | "platform" | null;
     /** Whether people anywhere could reach it there. */
     addressIsPublic: boolean;
-    visibility: "public" | "coming_soon" | "private";
+    visibility: "public" | "coming_soon" | "password" | "private";
     /** Whose clocks a time to publish at is on. */
     timezone: string;
   };

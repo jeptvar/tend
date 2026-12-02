@@ -22,5 +22,11 @@
   "call": "Appeler le {phone}",
   "hours": "Horaires",
   "closed": "Fermé",
-  "business_none": "L'adresse, le téléphone et les horaires s'afficheront ici une fois ajoutés dans les Réglages."
+  "business_none": "L'adresse, le téléphone et les horaires s'afficheront ici une fois ajoutés dans les Réglages.",
+  "password_needed": "Ce site demande un mot de passe.",
+  "password_label": "Mot de passe",
+  "password_button": "Ouvrir le site",
+  "password_wrong": "Ce mot de passe n'est pas le bon. Vérifiez-le et réessayez.",
+  "password_missing": "Saisissez le mot de passe pour ouvrir le site.",
+  "password_wait": "Trop de tentatives. Attendez quelques minutes, puis réessayez."
 }

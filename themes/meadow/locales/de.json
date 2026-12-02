@@ -22,5 +22,11 @@
   "call": "{phone} anrufen",
   "hours": "Öffnungszeiten",
   "closed": "Geschlossen",
-  "business_none": "Adresse, Telefon und Öffnungszeiten erscheinen hier, sobald sie in den Einstellungen eingetragen sind."
+  "business_none": "Adresse, Telefon und Öffnungszeiten erscheinen hier, sobald sie in den Einstellungen eingetragen sind.",
+  "password_needed": "Für diese Website ist ein Passwort nötig.",
+  "password_label": "Passwort",
+  "password_button": "Website öffnen",
+  "password_wrong": "Das Passwort stimmt nicht. Prüfen Sie es und versuchen Sie es noch einmal.",
+  "password_missing": "Geben Sie das Passwort ein, um die Website zu öffnen.",
+  "password_wait": "Zu viele Versuche. Warten Sie ein paar Minuten und versuchen Sie es dann noch einmal."
 }

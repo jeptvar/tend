@@ -34,7 +34,7 @@ Themes aren't in backups. Keep yours in a repository.
 ```
 my-theme/
   theme.json     its name, and what Design offers
-  templates/     layout, home, page, post, blog, tag, 404 and coming-soon, each .liquid
+  templates/     layout, home, page, post, blog, tag, 404, coming-soon and password, each .liquid
   partials/      pieces that templates share
   assets/        theme.css, pictures, fonts
   locales/       words, one file for each language

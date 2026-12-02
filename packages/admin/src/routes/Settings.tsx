@@ -48,6 +48,7 @@ import {
   type SearchSettings,
   STATS_SERVICES,
   type Stored,
+  type StoredVisibility,
   settingKey,
   type Visibility,
   type VisitorStats,
@@ -82,10 +83,58 @@ const cardClass = "card grid grid-cols-1 gap-4 p-5 sm:p-7";
 const formClass = "card grid grid-cols-1 gap-6 p-5 sm:p-7";
 const warningClass = "rounded-2xl border border-wait-line bg-wait-soft p-4";
 
-/** Loads one setting, and saves it with an Undo toast, like every other site-wide change. */
-function useSetting<T>(name: string) {
+/** Settings the admin shows elsewhere too: the site's name, and who can see the site. */
+const SHOWN_ELSEWHERE = new Set(["general", "visibility"]);
+
+/**
+ * After a save: says it's saved, with Undo, or else what happened instead, which is that
+ * nothing changed unless the screen says otherwise.
+ */
+function useSavedToast(name: string) {
   const intl = useIntl();
   const queryClient = useQueryClient();
+  const refresh = () => {
+    if (SHOWN_ELSEWHERE.has(name)) void queryClient.invalidateQueries({ queryKey: ME_KEY });
+  };
+  return (
+    answer: { saved: boolean; undoId: string | null },
+    unsaved = "settings.nothingChanged",
+  ) => {
+    refresh();
+    if (!answer.saved) {
+      showToast({ message: intl.formatMessage({ id: unsaved }) });
+      return;
+    }
+    showToast({
+      message: intl.formatMessage({ id: "settings.saved" }),
+      action: {
+        label: intl.formatMessage({ id: "list.undo" }),
+        run: () => {
+          void api<unknown>(`/admin/settings/${name}/undo`, {
+            method: "POST",
+            body: { undoId: answer.undoId },
+          })
+            .then((undone) => {
+              queryClient.setQueryData(settingKey(name), undone);
+              refresh();
+              showToast({ message: intl.formatMessage({ id: "settings.undone" }) });
+            })
+            .catch((error: unknown) =>
+              showToast({
+                message: errorText(error, intl.formatMessage({ id: "offline.body" })),
+                sticky: true,
+              }),
+            );
+        },
+      },
+    });
+  };
+}
+
+/** Loads one setting, and saves it with an Undo toast, like every other site-wide change. */
+function useSetting<T>(name: string) {
+  const queryClient = useQueryClient();
+  const toastSaved = useSavedToast(name);
   const query = useQuery({
     queryKey: settingKey(name),
     queryFn: () => api<Stored<T>>(`/admin/settings/${name}`),
@@ -101,35 +150,39 @@ function useSetting<T>(name: string) {
     onSuccess: (answer, sent) => {
       queryClient.setQueryData(settingKey(name), answer);
       settleScreenDraft(`settings:${name}`, sent);
-      // The site's name shows in the admin too.
-      if (name === "general") void queryClient.invalidateQueries({ queryKey: ME_KEY });
-      if (!answer.saved) {
-        showToast({ message: intl.formatMessage({ id: "settings.nothingChanged" }) });
-        return;
-      }
-      showToast({
-        message: intl.formatMessage({ id: "settings.saved" }),
-        action: {
-          label: intl.formatMessage({ id: "list.undo" }),
-          run: () => {
-            void api<Stored<T>>(`/admin/settings/${name}/undo`, {
-              method: "POST",
-              body: { undoId: answer.undoId },
-            })
-              .then((undone) => {
-                queryClient.setQueryData(settingKey(name), undone);
-                if (name === "general") void queryClient.invalidateQueries({ queryKey: ME_KEY });
-                showToast({ message: intl.formatMessage({ id: "settings.undone" }) });
-              })
-              .catch((error: unknown) =>
-                showToast({
-                  message: errorText(error, intl.formatMessage({ id: "offline.body" })),
-                  sticky: true,
-                }),
-              );
-          },
-        },
-      });
+      toastSaved(answer);
+    },
+  });
+  return { query, save };
+}
+
+/** Who can see the site, with the password visitors type, which is sent with it and never kept here. */
+interface VisibilityChange extends Visibility {
+  password?: string;
+}
+
+/**
+ * Who can see the site. The same as any setting, except that a new password for visitors can
+ * go with it, which Undo never takes back: only who can see the site.
+ */
+function useVisibility() {
+  const queryClient = useQueryClient();
+  const toastSaved = useSavedToast("visibility");
+  const query = useQuery({
+    queryKey: settingKey("visibility"),
+    queryFn: () => api<StoredVisibility>("/admin/settings/visibility"),
+    refetchOnWindowFocus: false,
+  });
+  const save = useMutation({
+    mutationFn: (change: VisibilityChange) =>
+      api<StoredVisibility & { saved: boolean; passwordChanged: boolean }>(
+        "/admin/settings/visibility",
+        { method: "PUT", body: change },
+      ),
+    onSuccess: (answer, sent) => {
+      queryClient.setQueryData(settingKey("visibility"), answer);
+      settleScreenDraft("settings:visibility", { mode: sent.mode });
+      toastSaved(answer, answer.passwordChanged ? "settings.sitePassword.changed" : undefined);
     },
   });
   return { query, save };
@@ -264,32 +317,41 @@ function GeneralForm({
 const VISIBILITIES = [
   { option: "public", icon: "world" },
   { option: "coming_soon", icon: "clock" },
+  { option: "password", icon: "key" },
   { option: "private", icon: "lock" },
 ] as const satisfies { option: Visibility["mode"]; icon: IconName }[];
 
 function VisibilityForm({
-  value,
+  stored,
   onSave,
   busy,
   error,
 }: {
-  value: Visibility;
-  onSave: (value: Visibility, done: () => void) => void;
+  stored: StoredVisibility;
+  onSave: (change: VisibilityChange, done: () => void) => void;
   busy: boolean;
   error: unknown;
 }) {
   const intl = useIntl();
   const name = useId();
+  const { value, hasPassword, passwordSetAt } = stored;
   const draft = useScreenDraft<Visibility>("settings:visibility", value);
   const mode = (draft.value ?? value).mode;
   const setMode = (next: Visibility["mode"]) => draft.set({ mode: next });
-  const { changed } = draft;
+  // Typed here, and gone once it's saved: a password isn't kept in the admin, even unsaved.
+  const [password, setPassword] = useState("");
+  const typed = mode === "password" ? password.trim() : "";
+  const changed = draft.changed || typed !== "";
   return (
     <form
       className={`${formClass} @container`}
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !busy) onSave({ mode }, () => draft.saved({ mode }));
+        if (!changed || busy) return;
+        onSave({ mode, ...(typed ? { password } : {}) }, () => {
+          draft.saved({ mode });
+          setPassword("");
+        });
       }}
     >
       <fieldset>
@@ -297,7 +359,7 @@ function VisibilityForm({
           <FormattedMessage id="settings.visibility" />
         </legend>
         {/* Side by side only where the form is wide enough for each one's words. */}
-        <div className="grid gap-3 @[43rem]:grid-cols-3">
+        <div className="grid gap-3 @[43rem]:grid-cols-2">
           {VISIBILITIES.map(({ option, icon }) => (
             <label key={option} className={optionClass}>
               <input
@@ -320,7 +382,27 @@ function VisibilityForm({
           ))}
         </div>
       </fieldset>
-      <SaveRow busy={busy} changed={changed} error={error} />
+      {mode === "password" && (
+        <PasswordField
+          label={intl.formatMessage({
+            id: hasPassword ? "settings.sitePassword.new" : "settings.sitePassword",
+          })}
+          hint={
+            hasPassword && passwordSetAt !== null
+              ? intl.formatMessage(
+                  { id: "settings.sitePassword.set" },
+                  { date: intl.formatDate(passwordSetAt, { dateStyle: "long" }) },
+                )
+              : intl.formatMessage({ id: "settings.sitePassword.hint" })
+          }
+          error={fieldError(error, "password")}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          maxLength={200}
+        />
+      )}
+      <SaveRow busy={busy} changed={changed} error={error} fields={["password"]} />
     </form>
   );
 }
@@ -344,7 +426,7 @@ function AddressSection({ me }: { me: Me }) {
 
 function GeneralSection({ me }: { me: Me }) {
   const general = useSetting<General>("general");
-  const visibility = useSetting<Visibility>("visibility");
+  const visibility = useVisibility();
   return (
     <div className="grid grid-cols-1 gap-5">
       {general.query.data ? (
@@ -360,8 +442,8 @@ function GeneralSection({ me }: { me: Me }) {
       <AddressSection me={me} />
       {visibility.query.data ? (
         <VisibilityForm
-          value={visibility.query.data.value}
-          onSave={(value, done) => visibility.save.mutate(value, { onSuccess: done })}
+          stored={visibility.query.data}
+          onSave={(change, done) => visibility.save.mutate(change, { onSuccess: done })}
           busy={visibility.save.isPending}
           error={visibility.save.error}
         />

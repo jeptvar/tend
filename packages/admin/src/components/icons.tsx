@@ -133,6 +133,12 @@ const DRAWINGS = {
     </>
   ),
   lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
+  key: (
+    <>
+      <circle cx="8" cy="12" r="3.5" />
+      <path d="M11.5 12H20M17 12v3M20 12v2.5" />
+    </>
+  ),
   download: <path d="M12 4.5v11M7.5 11 12 15.5l4.5-4.5M5 19.5h14" />,
   up: <path d="m6 15 6-6 6 6" />,
   warning: <path d="M12 4 3 19.5h18ZM12 10v4.5M12 17h.01" />,

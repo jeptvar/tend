@@ -99,7 +99,9 @@ export const businessSchema = z.object({
 export type BusinessSettings = z.output<typeof businessSchema>;
 
 export const visibilitySchema = z.object({
-  mode: z.enum(["public", "coming_soon", "private"], { error: "Choose who can see the site." }),
+  mode: z.enum(["public", "coming_soon", "private", "password"], {
+    error: "Choose who can see the site.",
+  }),
 });
 export type VisibilitySettings = z.output<typeof visibilitySchema>;
 

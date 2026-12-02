@@ -178,6 +178,10 @@ test.describe("Overview", () => {
     await expect(page.getByText("see a Coming soon page")).toBeVisible();
     await expect(page.getByText(/is live/)).toHaveCount(0);
     await expect(menu.getByText("Coming soon page")).toBeVisible();
+    await pretend("password");
+    await expect(page.getByText("are asked for a password: only people who have it")).toBeVisible();
+    await expect(page.getByText(/is live/)).toHaveCount(0);
+    await expect(menu.getByText("Needs a password", { exact: true })).toBeVisible();
     await pretend("private");
     await expect(page.getByText("is private: only people signed in see it")).toBeVisible();
     await expect(page.getByText(/is live/)).toHaveCount(0);

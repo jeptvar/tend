@@ -34,12 +34,25 @@ export interface DomainSettings extends Advice {
   used_at?: number;
 }
 
+/**
+ * The password visitors are asked for while the site needs one. Only a hash of it is kept, and
+ * it's kept here, apart from who can see the site, so it's never among a setting's earlier
+ * versions for Undo to bring back.
+ */
+export interface SitePasswordSettings {
+  hash: string;
+  /** Names this password in what a visitor keeps for having typed it, so a new one ends those. */
+  id: string;
+  set_at: number;
+}
+
 export interface SettingValues {
   site: SiteSettings;
   setup: SetupSettings;
   backups: BackupSettings;
   updates: UpdateSettings;
   domain: DomainSettings;
+  site_password: SitePasswordSettings;
 }
 
 /** Saves something Tend keeps track of, which isn't anyone's change to undo. */

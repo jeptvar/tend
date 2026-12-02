@@ -340,6 +340,7 @@ export function createApp(options: AppOptions): Hono {
     showThemeMistakes: options.showThemeMistakes,
     pageCacheBytes: options.pageCacheBytes,
     address,
+    secretKey: options.secretKey,
     trustProxy: options.trustProxy,
     now: options.now,
     version: options.version,
