@@ -45,7 +45,7 @@ The bare word is hard to search for, because a US dental chain, farm-management 
 | GitHub | org `tendcms`, repo `tendcms/tend` | `github.com/tendcms` returns 404 **(checked today)** |
 | Docker image | `ghcr.io/tendcms/tend:0` before 1.0, then `:1`; mirrored to Docker Hub | follows from the GitHub org |
 | Social | `tendcms` on Bluesky and Mastodon | claim in week 1 (not checked) |
-| Domains | `tendcms.dev` for docs, demo and blog; `tendcms.app` held for a future managed cloud | RDAP 404 for both, so unregistered **(checked today)**. `tendcms.com` is registered until 2027-04-11; watch it |
+| Domains | `tendcms.dev` for docs, demo and blog; `tendcms.app` held for a future managed cloud | **Both registered, as of 2026-12-02.** `tendcms.com` is someone else's until 2027-04-11; watch it |
 | Env vars and cookie | `TEND_*`, `__Host-tend_session` | n/a |
 
 **Known conflicts and rules:**
@@ -1711,7 +1711,7 @@ Each has a recommendation, so work can start now. Change any of them by the date
 | # | Decision | Recommendation | Decide by |
 |---|---|---|---|
 | 1 | Final name | **Tend** (always "Tend CMS" in public), after a clean USPTO and EUIPO search. Nook is the fallback. | End of week 1 |
-| 2 | Domains (you pay for them) | Buy **tendcms.dev** now; tendcms.app is optional; watch tendcms.com (expires 2027-04-11) | Week 1 |
+| 2 | Domains (you pay for them) | **Decided and done (2026-12-02): tendcms.dev and tendcms.app are both bought.** Still watch tendcms.com (expires 2027-04-11) | Week 1 |
 | 3 | Weekly hours | 10 scheduled (about 8 productive): the base dates in §16. At 15 h/week, 1.0 lands around Aug 2028. | Week 1 |
 | 4 | Licence | **MIT**, plus a trademark policy. Apache-2.0 is the alternative if you want the patent grant. | M0 |
 | 5 | Post addresses | **`/blog/{slug}`**, which never clashes with pages. A WordPress-style `/{slug}` setting with automatic redirects could come later if people ask. | M1 |
@@ -1745,7 +1745,7 @@ gh auth login
 - [ ] **(you)** Trademark search for "TEND" in classes 9 and 42 at tmsearch.uspto.gov and euipo.europa.eu/eSearch.
 - [ ] **(you)** Turn on passkey or FIDO 2FA for npm and GitHub.
 - [ ] **(you)** Create the GitHub org `tendcms` and the npm org `tendcms`; the npm org claims the `@tendcms` scope. Claim `tendcms` on Bluesky and Mastodon.
-- [ ] **(you)** Register `tendcms.dev`.
+- [x] **(you)** Register `tendcms.dev`. Done by 2026-12-02, and `tendcms.app` with it.
 - [ ] **(you)** Publish placeholder packages with a working command, from a folder **outside** the repo. Replace them with the alpha on `next` at M2.
 
 ```bash
