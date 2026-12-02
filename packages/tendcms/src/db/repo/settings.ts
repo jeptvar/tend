@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type { Advice } from "../../domain.ts";
 import type { UpdateSettings } from "../../updates.ts";
 import type { Orm } from "../client.ts";
 import { settings } from "../schema.ts";
@@ -26,11 +27,19 @@ export interface BackupSettings {
   last_download_at: number;
 }
 
+/** The domain someone is connecting, kept so they can come back to it once its records show. */
+export interface DomainSettings extends Advice {
+  looked_up_at: number;
+  /** When it became the site's address, from Connect your domain. */
+  used_at?: number;
+}
+
 export interface SettingValues {
   site: SiteSettings;
   setup: SetupSettings;
   backups: BackupSettings;
   updates: UpdateSettings;
+  domain: DomainSettings;
 }
 
 /** Saves something Tend keeps track of, which isn't anyone's change to undo. */

@@ -60,7 +60,7 @@ import {
 } from "../media/library.ts";
 import { isIconSize, makeIcon, makeVariant, pictureError } from "../media/process.ts";
 import type { MediaStore } from "../media/store.ts";
-import type { SiteAddress } from "../site-address.ts";
+import { isHostingAddress, type SiteAddress } from "../site-address.ts";
 import {
   etagOf,
   hasAlready,
@@ -1053,11 +1053,58 @@ export function createSite(options: SiteOptions): Site {
     });
   }
 
+  /** The other name of the site's domain, with www or without, once one is connected. */
+  let otherName: string | null | undefined;
+
+  /**
+   * A domain's other name leads to the site's address only once that address is the one
+   * Connect your domain chose for it. One that's only been looked up isn't the site's yet, and
+   * a browser keeps a 301 for a long time. It's also the same way the domain's company was
+   * asked to forward the name, so the two can't send a visitor back and forth.
+   */
+  async function otherNameOf(home: string): Promise<string | null> {
+    const domain = await getSetting(orm, "domain").catch(() => undefined);
+    return domain && domain.main === home ? domain.also : null;
+  }
+
+  /**
+   * Where a page is now, when it's asked for at an address the site has moved on from: the
+   * one its host gave it, or its domain's other name. Only once someone has said what the
+   * site's address is, and only a name known to be the site's, so a made-up Host is never
+   * sent anywhere. The admin and the API aren't here, and answer wherever they're asked.
+   *
+   * Only what's asked for as an address of its own is sent on: by someone, or by a crawler,
+   * which doesn't say what it's for. What a page that's already open asks for is answered
+   * where it's asked. The admin, still open at the address the site had, shows the site's
+   * pictures and previews its pages from there, and is allowed to load nothing from any
+   * other address.
+   */
+  async function movedTo(c: Context): Promise<string | undefined> {
+    const known = options.address.url;
+    if (!known || options.address.source === "platform") return undefined;
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") return undefined;
+    const wantedFor = c.req.header("sec-fetch-dest");
+    if (wantedFor !== undefined && wantedFor !== "document") return undefined;
+    const asked = new URL(c.req.url);
+    const home = new URL(known).hostname;
+    if (asked.hostname === home) return undefined;
+    if (!(isHostingAddress(asked.origin) && !isHostingAddress(known))) {
+      if (otherName === undefined) otherName = await otherNameOf(home);
+      if (asked.hostname !== otherName) return undefined;
+    }
+    return `${known}${asked.pathname}${asked.search}`;
+  }
+
   const app = new Hono();
 
-  app.use("*", (c, next) => {
+  app.use("*", async (c, next) => {
     began.set(c.req.raw, performance.now());
-    return next();
+    const to = await movedTo(c);
+    if (!to) return next();
+    // The same address answers a picture on a page differently, so nothing kept in between
+    // gives one the other's answer.
+    c.header("Vary", "Sec-Fetch-Dest");
+    return c.redirect(to, 301);
   });
 
   app.onError((error, c) => {
@@ -1384,6 +1431,7 @@ export function createSite(options: SiteOptions): Site {
 
   function changed(path?: string): void {
     visibility = undefined;
+    otherName = undefined;
     // The change may be to which theme the site uses.
     if (options.watchTheme) inBackground(watchTheme);
     if (!cacheOn) return;

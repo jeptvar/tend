@@ -13,7 +13,7 @@ import { Help } from "./routes/Help.tsx";
 import { ForgotPassword, Login } from "./routes/Login.tsx";
 import { MediaLibrary } from "./routes/Media.tsx";
 import { NotFound } from "./routes/NotFound.tsx";
-import { ConnectDomain, PutOnline } from "./routes/Online.tsx";
+import { PutOnline } from "./routes/Online.tsx";
 import { Overview } from "./routes/Overview.tsx";
 import { People } from "./routes/People.tsx";
 import { SettingsPage } from "./routes/Settings.tsx";
@@ -33,6 +33,10 @@ const PostEditor = lazy(() =>
 );
 const PageEditor = lazy(() =>
   import("./routes/Editor.tsx").then((module) => ({ default: module.PageEditor })),
+);
+// A domain is connected once in a site's life, so its screen waits until it's opened too.
+const ConnectDomain = lazy(() =>
+  import("./routes/Domain.tsx").then((module) => ({ default: module.ConnectDomain })),
 );
 
 export function App() {

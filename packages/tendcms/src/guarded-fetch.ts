@@ -100,6 +100,11 @@ export interface GuardedResponse {
 export interface GuardOptions {
   timeoutMs?: number;
   maxBytes?: number;
+  /**
+   * For whoever only needs the start of an answer: a longer one is cut at `maxBytes`, where
+   * it would otherwise be refused, so that how it answered is still known.
+   */
+  startIsEnough?: boolean;
   headers?: Record<string, string>;
   /** Which addresses may be fetched from. Only tests have a reason to change it. */
   isAllowed?: (address: string) => boolean;
@@ -169,9 +174,13 @@ function send(url: URL, signal: AbortSignal, options: GuardOptions): Promise<Inc
   });
 }
 
-async function readBody(answer: IncomingMessage, maxBytes: number): Promise<Buffer> {
+async function readBody(
+  answer: IncomingMessage,
+  maxBytes: number,
+  startIsEnough: boolean,
+): Promise<Buffer> {
   const tooBig = () => new FetchError(`its answer is more than ${maxBytes} bytes`);
-  if (Number(answer.headers["content-length"]) > maxBytes) {
+  if (!startIsEnough && Number(answer.headers["content-length"]) > maxBytes) {
     answer.destroy();
     throw tooBig();
   }
@@ -181,7 +190,9 @@ async function readBody(answer: IncomingMessage, maxBytes: number): Promise<Buff
     size += chunk.length;
     if (size > maxBytes) {
       answer.destroy();
-      throw tooBig();
+      if (!startIsEnough) throw tooBig();
+      chunks.push(chunk.subarray(0, chunk.length - (size - maxBytes)));
+      break;
     }
     chunks.push(chunk);
   }
@@ -205,7 +216,11 @@ export async function guardedGet(
       const status = answer.statusCode ?? 0;
       const location = answer.headers.location;
       if (!REDIRECTS.has(status) || !location) {
-        const body = await readBody(answer, options.maxBytes ?? FETCH_MAX_BYTES);
+        const body = await readBody(
+          answer,
+          options.maxBytes ?? FETCH_MAX_BYTES,
+          options.startIsEnough ?? false,
+        );
         return { status, url: current.href, body };
       }
       answer.destroy();

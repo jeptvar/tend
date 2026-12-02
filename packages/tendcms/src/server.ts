@@ -15,6 +15,7 @@ import {
 import { isForeignRequest } from "./auth/csrf.ts";
 import { currentUser } from "./auth/current-user.ts";
 import { Schedules } from "./content/schedules.ts";
+import { createProofs, type Dns, type Fetch, PROOF_PATH } from "./domain.ts";
 import { MAX_UPLOAD_BYTES } from "./media/process.ts";
 import { MediaStore } from "./media/store.ts";
 import { createSite } from "./site/router.ts";
@@ -56,6 +57,9 @@ export interface AppOptions
    * own clock and turn it off: anything asked of the server still puts on what's due first.
    */
   scheduleTimer?: boolean | undefined;
+  /** The DNS, and the way out to the internet, for Connect your domain. Tests have their own. */
+  dns?: Dns | undefined;
+  domainFetch?: Fetch | undefined;
 }
 
 const AUTH_BODY_LIMIT_BYTES = 64 * 1024;
@@ -199,6 +203,7 @@ export function createApp(options: AppOptions): Hono {
   const now = options.now ?? Date.now;
   const address = new SiteAddress(options.orm, options);
   const restoring: Restoring = { now: false };
+  const proofs = createProofs(now);
 
   app.use("*", async (c, next) => {
     await next();
@@ -391,8 +396,23 @@ export function createApp(options: AppOptions): Hono {
       onVolume: options.onVolume,
       recoverySet: options.recoverySet,
       updateCheck: options.updateCheck,
+      proofs,
+      dns: options.dns,
+      domainFetch: options.domainFetch,
     }).app,
   );
+
+  // What Check now asks for at a name, to know that the name leads to this server and not to
+  // another: a path made a moment ago, with an answer only this server has.
+  app.get(`${PROOF_PATH}/:nonce`, (c) => {
+    const answer = proofs.answerAt(c.req.param("nonce"));
+    if (answer === undefined) {
+      throw new ApiError(404, "not_found", "There's nothing at this address.", {
+        fix: "Press Check now again: what it asks for only lasts a minute.",
+      });
+    }
+    return c.text(answer);
+  });
 
   app.all("/api/*", () => {
     throw new ApiError(404, "not_found", "There's nothing at this address.", {

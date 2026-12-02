@@ -69,6 +69,11 @@ Every message Tend shows says what happened and what to do. These pages say more
 - [Not the address this page is open at](address_mismatch.md)
 - [The address is set where Tend runs](address_set.md)
 - [The address only works on this computer](address_local.md)
+- [That doesn't look like a domain](domain_not_a_name.md)
+- [That address is your host's, not a domain of yours](domain_from_a_host.md)
+- [Tend can't find that domain](domain_not_found.md)
+- [Tend couldn't look the name up](dns_unreachable.md)
+- [The name doesn't lead to this site yet](domain_not_ready.md)
 - [The theme isn't here](theme_gone.md)
 - [A mistake in the theme](theme_mistake.md)
 

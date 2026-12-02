@@ -155,6 +155,33 @@ describe("guardedGet", () => {
     ).rejects.toThrow("its answer is more than 1024 bytes");
   });
 
+  test("cuts a longer answer at its size for whoever only needs the start, and still says how it answered", async () => {
+    const page = `<h1>Not here</h1>${"x".repeat(200_000)}`;
+    const said = await serve((_, response) => response.writeHead(404).end(page));
+    const unsaid = await serve((_, response) => {
+      response.writeHead(404);
+      for (let at = 0; at < page.length; at += 1000) response.write(page.slice(at, at + 1000));
+      response.end();
+    });
+    for (const { port } of [said, unsaid]) {
+      const answer = await guardedGet(`http://127.0.0.1:${port}/`, {
+        isAllowed: onlyThisOne,
+        maxBytes: 1024,
+        startIsEnough: true,
+      });
+      expect(answer.status).toBe(404);
+      expect(answer.body.toString()).toBe(page.slice(0, 1024));
+    }
+    // A shorter one is all there.
+    const short = await serve((_, response) => response.end("a1b2c3"));
+    const whole = await guardedGet(`http://127.0.0.1:${short.port}/`, {
+      isAllowed: onlyThisOne,
+      maxBytes: 1024,
+      startIsEnough: true,
+    });
+    expect(whole.body.toString()).toBe("a1b2c3");
+  });
+
   test("gives up after its time", async () => {
     const slow = await serve(() => {});
     await expect(
