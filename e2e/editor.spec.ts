@@ -101,7 +101,9 @@ test.describe("writing", () => {
     await expect(visitor.getByRole("heading", { name: "Sourdough is back" })).toBeVisible();
     await expect(visitor.getByText("Come early <b>please</b>.")).toBeVisible();
     await visitor.goto(`${signedIn.base}/`);
-    await expect(visitor.getByRole("link", { name: "Blog" })).toBeVisible();
+    await expect(
+      visitor.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Blog" }),
+    ).toBeVisible();
   });
 
   test("Write another starts a fresh one", async ({ page, signedIn }) => {
@@ -457,9 +459,12 @@ test.describe("formatting", () => {
     await page.keyboard.type("Fresh bread");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Every morning");
-    await page.getByLabel("Background").selectOption("muted");
-    await page.getByLabel("Alignment").selectOption("center");
-    await page.getByLabel("Layout").selectOption("Tall");
+    // Each choice is a set of radio buttons, named for what it changes.
+    const choose = (choice: string, name: string) =>
+      page.getByRole("radiogroup", { name: choice }).getByRole("radio", { name }).check();
+    await choose("Background", "Soft");
+    await choose("Alignment", "Centered");
+    await choose("Layout", "Tall");
 
     const html = await publishedHtml(page, signedIn, entry.id);
     expect(html).toContain('class="t-intro t-tone-muted t-align-center" data-preset="2"');
@@ -468,7 +473,13 @@ test.describe("formatting", () => {
     const post = await createEntry(page, signedIn, { title: "Post", body: "" });
     await openPost(page, signedIn, post.id);
     await page.getByRole("button", { name: "Insert", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Big intro" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Button" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Section" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // Nor by its name after a slash.
+    await body(page).click();
+    await page.keyboard.type("/big intro");
+    await expect(page.getByRole("option", { name: "Big intro" })).toHaveCount(0);
   });
 
   test("everything comes back exactly as saved, with nothing to save", async ({
@@ -878,7 +889,7 @@ test.describe("never losing what's typed", () => {
     await openPost(page, signedIn, post.id);
     await retype(page, "Typed then left");
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await expect
       .poll(async () => bodyText(await readEntry(page, signedIn, post.id)))
       .toBe("Typed then left");
@@ -1684,7 +1695,7 @@ test.describe("recovering from a mistake", () => {
     const post = await createEntry(page, signedIn, { title: "Hours", publish: true });
     await openPost(page, signedIn, post.id);
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await page.waitForTimeout(300);
     await expect(page.getByText("aren't on your site yet")).toHaveCount(0);
   });
@@ -1720,7 +1731,7 @@ test.describe("recovering from a mistake", () => {
     await openPost(page, signedIn, post.id);
     await expect(body(page)).toHaveText("Maya's changes");
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await page.waitForTimeout(300);
     await expect(page.getByText("aren't on your site yet")).toHaveCount(0);
   });

@@ -115,6 +115,7 @@ const tend = spawn(
       TEND_DATA_DIR: dataDir,
       // Pages are kept once the site has an address that isn't this computer's.
       TEND_PUBLIC_URL: "http://bench.example",
+      TEND_UPDATE_CHECK: "0",
     },
     stdio: ["ignore", "pipe", "pipe"],
   },

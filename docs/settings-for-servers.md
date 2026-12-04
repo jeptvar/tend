@@ -11,6 +11,8 @@ None of them is needed. They're environment variables, for where Tend runs. Ever
 | `TEND_SETUP_CODE` | A code Tend makes and prints | A setup password of your own, 8 characters or more. Only used until the site is set up. |
 | `TEND_HOST` | This computer only with npm, everyone in Docker and on hosts | Which address to listen on |
 | `TEND_CACHE_MB` | 32 | How much memory kept pages may take. 0 keeps none. On a site at `localhost`, none are kept. |
+| `TEND_RECOVERY` | Not set | The last way back in for the Owner, with nothing else left: Tend prints a code as it starts. See [Locked out](locked-out.md). Remove it once you're in. |
+| `TEND_UPDATE_CHECK` | On | `0` stops Tend looking for updates once a week. See [Update Tend](updates.md#how-tend-hears-of-updates). |
 | `TEND_PLATFORM` | Worked out | `docker` says it's in a container, where Tend can't tell. The image sets it. |
 
 Tend also looks at what hosts set themselves: `RAILWAY_ENVIRONMENT`, `RAILWAY_PROJECT_ID`, `RAILWAY_PUBLIC_DOMAIN`, `RENDER`, `RENDER_EXTERNAL_URL` and `FLY_APP_NAME`.

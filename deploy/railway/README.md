@@ -44,4 +44,4 @@ Check the plan's price and what it includes on [Railway's pricing page](https://
 3. The Overview asks whether the address is the site's. Choose **Use this address**.
 4. Write a post with a photo, and publish it.
 5. **Redeploy**, and check that the post and the photo are still there.
-6. In the site's admin, **Help** has nothing to fix. A warning about the data folder means the volume is missing.
+6. In the site's admin, **Settings**, then **Site Health**, has nothing to fix. A warning about the data folder means the volume is missing.

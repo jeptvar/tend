@@ -455,10 +455,13 @@ const STARTERS: Starter[] = ["blog", "business", "portfolio", "blank"];
  */
 function StarterPreview({ starter, siteName }: { starter: Starter; siteName: string }) {
   const line = "h-[2cqw] rounded-full bg-[#2b2117]/15";
+  // Meadow's own colours with its own accent: the band a title is on, and its footer.
+  const band = "bg-[#e9ede6]";
+  const photo = "bg-cover bg-center";
   return (
     <div aria-hidden="true" className="@container">
       <div className="flex aspect-[4/3] flex-col overflow-hidden rounded-xl border border-[#2b2117]/12 bg-[#fffefc] text-left text-[#221a12]">
-        <div className="flex items-center justify-between gap-[4cqw] px-[6cqw] py-[3.5cqw]">
+        <div className="flex items-center justify-between gap-[4cqw] px-[6cqw] py-[3cqw]">
           <span className="truncate text-[5.5cqw] font-bold">{siteName}</span>
           <span className="flex shrink-0 gap-[2.5cqw]">
             <span className={`${line} w-[8cqw]`} />
@@ -468,7 +471,7 @@ function StarterPreview({ starter, siteName }: { starter: Starter; siteName: str
         {starter === "business" && (
           <>
             <div
-              className="flex min-h-0 flex-1 flex-col justify-center gap-[3cqw] bg-cover bg-center px-[6cqw]"
+              className={`flex min-h-0 flex-1 flex-col justify-center gap-[3cqw] px-[6cqw] ${photo}`}
               style={{
                 backgroundImage: `linear-gradient(90deg, #fffefcee 10%, #fffefc99 50%, #fffefc00 85%), url("${table}")`,
               }}
@@ -479,40 +482,94 @@ function StarterPreview({ starter, siteName }: { starter: Starter; siteName: str
               <span className={`${line} w-[42cqw]`} />
               <span className="h-[7cqw] w-[24cqw] rounded-full bg-[#1f6f4a]" />
             </div>
-            <div className="grid grid-cols-3 gap-[4cqw] px-[6cqw] py-[4cqw]">
-              <span className={line} />
-              <span className={line} />
-              <span className={line} />
+            {/* What it does, as three cards side by side under the photo it opens with. */}
+            <div className="grid grid-cols-3 gap-[3cqw] px-[6cqw] py-[3.5cqw]">
+              {[bowl, leaves, coffee].map((picture) => (
+                <span
+                  key={picture}
+                  className="grid gap-[1.75cqw] overflow-hidden rounded-[2cqw] border border-[#2b2117]/12 bg-white pb-[2cqw]"
+                >
+                  <span
+                    className={`h-[11cqw] ${photo}`}
+                    style={{ backgroundImage: `url("${picture}")` }}
+                  />
+                  <span className={`${line} mx-[2cqw] w-3/5`} />
+                </span>
+              ))}
             </div>
           </>
         )}
         {starter === "blog" && (
-          <div className="flex min-h-0 flex-1 flex-col gap-[3cqw] px-[6cqw] pb-[5cqw]">
-            <div
-              className="min-h-0 flex-1 rounded-[3cqw] bg-cover bg-center"
-              style={{ backgroundImage: `url("${coffee}")` }}
-            />
-            <span className="h-[4cqw] w-[58cqw] rounded-full bg-[#2b2117]/70" />
-            <span className={`${line} w-[78cqw]`} />
-            <span className={`${line} w-[64cqw]`} />
+          // Its name on the band, the newest post over the band's edge, and two more under it.
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className={`grid h-[19cqw] shrink-0 justify-items-center pt-[3cqw] ${band}`}>
+              <span className="max-w-[80%] truncate text-[6.5cqw] leading-none font-bold">
+                {siteName}
+              </span>
+            </div>
+            <div className="-mt-[8cqw] flex min-h-0 flex-1 flex-col gap-[2.5cqw] px-[6cqw] pb-[3.5cqw]">
+              <div className="flex min-h-0 flex-[1.5] overflow-hidden rounded-[2.5cqw] border border-[#2b2117]/12 bg-white shadow-[0_1cqw_3cqw_-1cqw_rgb(40_25_10/0.3)]">
+                <span
+                  className={`w-[58%] ${photo}`}
+                  style={{ backgroundImage: `url("${coffee}")` }}
+                />
+                <span className="flex min-w-0 flex-1 flex-col justify-center gap-[2cqw] px-[3cqw]">
+                  <span className="h-[3cqw] w-[85%] rounded-full bg-[#2b2117]/70" />
+                  <span className={line} />
+                  <span className={`${line} w-[60%]`} />
+                </span>
+              </div>
+              <div className="grid min-h-0 flex-1 grid-cols-2 gap-[2.5cqw]">
+                {[leaves, table].map((picture) => (
+                  <span
+                    key={picture}
+                    className={`rounded-[2.5cqw] ${photo}`}
+                    style={{ backgroundImage: `url("${picture}")` }}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
         )}
         {starter === "portfolio" && (
-          <div className="grid min-h-0 flex-1 grid-cols-3 gap-[2.5cqw] px-[6cqw] pb-[5cqw]">
-            {[bowl, leaves, table].map((picture) => (
+          // A piece beside its words, then more of the work side by side.
+          <div className="flex min-h-0 flex-1 flex-col gap-[3cqw] px-[6cqw] pb-[3.5cqw]">
+            <div className="grid min-h-0 flex-[1.5] grid-cols-[1fr_1.1fr] gap-[4cqw]">
+              <span className="flex min-w-0 flex-col justify-center gap-[2.5cqw]">
+                <span className="line-clamp-2 text-[7cqw] leading-[1.08] font-bold">
+                  {siteName}
+                </span>
+                <span className={line} />
+                <span className="h-[6cqw] w-[20cqw] rounded-full bg-[#1f6f4a]" />
+              </span>
               <span
-                key={picture}
-                className="rounded-[2.5cqw] bg-cover bg-center"
-                style={{ backgroundImage: `url("${picture}")` }}
+                className={`rounded-[2.5cqw] ${photo}`}
+                style={{ backgroundImage: `url("${bowl}")` }}
               />
-            ))}
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-3 gap-[2.5cqw]">
+              {[leaves, table, coffee].map((picture) => (
+                <span
+                  key={picture}
+                  className={`rounded-[2cqw] ${photo}`}
+                  style={{ backgroundImage: `url("${picture}")` }}
+                />
+              ))}
+            </div>
           </div>
         )}
         {starter === "blank" && (
-          <div className="grid min-h-0 flex-1 place-items-center">
-            <Leaf className="size-[22cqw] fill-[#1f6f4a]/20" />
+          // Its name on the band, and nothing else yet.
+          <div
+            className={`grid min-h-0 flex-1 place-content-center justify-items-center gap-[3cqw] ${band}`}
+          >
+            <span className="max-w-[70cqw] truncate text-[7.5cqw] leading-none font-bold">
+              {siteName}
+            </span>
+            <span className={`${line} w-[30cqw]`} />
           </div>
         )}
+        <div className="h-[6.5cqw] shrink-0 bg-[#1b261f]" />
       </div>
     </div>
   );

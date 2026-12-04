@@ -14,8 +14,9 @@ import {
   textLinkClass,
 } from "../components/AuthLayout.tsx";
 import { Dialog } from "../components/Dialog.tsx";
+import { EmptyState } from "../components/EmptyState.tsx";
 import { EntryPicture, EntryStatus } from "../components/EntryRow.tsx";
-import { Icon } from "../components/icons.tsx";
+import { Icon, type IconName } from "../components/icons.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { Tabs } from "../components/Tabs.tsx";
 import { showToast } from "../components/Toast.tsx";
@@ -31,10 +32,12 @@ import {
   entryKey,
   entryListKey,
   type Me,
+  nextScheduledLook,
   withoutEntry,
 } from "../lib/queries.ts";
 
-const TRASH_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const TRASH_KEEP_DAYS = 30;
+const TRASH_KEEP_MS = TRASH_KEEP_DAYS * 24 * 60 * 60 * 1000;
 /** How long after the last key before the list is searched. */
 const SEARCH_AFTER_MS = 250;
 /** Fewer than this many, and a search would only be in the way. */
@@ -43,8 +46,19 @@ const WORTH_SEARCHING = 10;
 const VIEW_QUERY: Record<EntryView, string> = {
   all: "",
   drafts: "&status=draft",
+  scheduled: "&status=scheduled",
+  review: "&status=review",
   published: "&status=published",
   trash: "&view=trash",
+};
+
+/** The sign beside what a part of the list says when it's empty, and whether it says more. */
+const EMPTY_PARTS: Record<Exclude<EntryView, "all">, { icon: IconName; hint: boolean }> = {
+  drafts: { icon: "pencil", hint: true },
+  scheduled: { icon: "clock", hint: true },
+  review: { icon: "eye", hint: false },
+  published: { icon: "world", hint: false },
+  trash: { icon: "trash", hint: true },
 };
 
 function focusHeading(): void {
@@ -98,6 +112,10 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
       api<EntryPage>(
         `/admin/entries?type=${type}${VIEW_QUERY[view]}${search ? `&q=${encodeURIComponent(search)}` : ""}&cursor=${pageParam}`,
       ),
+    // What goes on the site by itself moves from Scheduled to Published without anyone pressing
+    // anything, so the list asks again just after it should have.
+    refetchInterval: (query) =>
+      nextScheduledLook(query.state.data?.pages.flatMap((page) => page.entries)),
   });
   const rows = list.data?.pages.flatMap((page) => page.entries);
   // Kept while another part loads, so the tabs don't jump about.
@@ -180,6 +198,7 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
       me={me}
       screen={type === "post" ? "posts" : "pages"}
       width="wide"
+      intro={<FormattedMessage id={type === "post" ? "posts.intro" : "pages.intro"} />}
       actions={
         <button
           type="button"
@@ -192,28 +211,34 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
         </button>
       }
     >
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <Tabs>
-          {ENTRY_VIEWS.map((option) => (
-            <Tabs.Tab
-              key={option}
-              chosen={view === option}
-              onChoose={() =>
-                setParams(option === "all" ? {} : { show: option }, { replace: true })
-              }
-            >
-              <FormattedMessage id={`list.${option}`} />
-              {counts && (
-                <>
-                  {" "}
-                  <span className="ml-0.5 font-normal">
-                    <FormattedNumber value={counts[option]} />
-                  </span>
-                </>
-              )}
-            </Tabs.Tab>
-          ))}
-        </Tabs>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 empty:hidden">
+        {/* Nothing to choose between where there's nothing at all, but always a way back. */}
+        {(view !== "all" || (counts && counts.all + counts.trash > 0)) && (
+          <Tabs>
+            {ENTRY_VIEWS.filter(
+              // Only while a Writer is waiting for one, so a site without Writers never sees it.
+              (option) => option !== "review" || view === "review" || (counts?.review ?? 0) > 0,
+            ).map((option) => (
+              <Tabs.Tab
+                key={option}
+                chosen={view === option}
+                onChoose={() =>
+                  setParams(option === "all" ? {} : { show: option }, { replace: true })
+                }
+              >
+                <FormattedMessage id={`list.${option}`} />
+                {counts && (
+                  <>
+                    {" "}
+                    <span className="ml-0.5 font-normal">
+                      <FormattedNumber value={counts[option]} />
+                    </span>
+                  </>
+                )}
+              </Tabs.Tab>
+            ))}
+          </Tabs>
+        )}
         {((counts && counts.all + counts.trash >= WORTH_SEARCHING) || typed !== "") && (
           <div className="relative w-full sm:w-80">
             <label htmlFor={searchId} className="sr-only">
@@ -266,30 +291,65 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
         </div>
       )}
 
-      {rows?.length === 0 && (
-        <p className="dashed mt-5 px-6 py-12 text-center text-muted">
-          {search ? (
-            <FormattedMessage id="list.nothingFound" values={{ search }} />
-          ) : (
-            <FormattedMessage
-              id={
-                view === "trash"
-                  ? "list.emptyTrash"
-                  : view === "all"
-                    ? `list.empty.${type}`
-                    : `list.empty.${view}`
-              }
-            />
-          )}
-        </p>
-      )}
+      {rows?.length === 0 &&
+        (search ? (
+          <EmptyState
+            icon="search"
+            title={<FormattedMessage id="list.nothingFound" values={{ search }} />}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setTyped("");
+                  setSearch("");
+                  // This button goes with what it says, and focus shouldn't go with it.
+                  document.getElementById(searchId)?.focus();
+                }}
+                className={textLinkClass}
+              >
+                <FormattedMessage id="list.clearSearch" />
+              </button>
+            }
+          />
+        ) : view === "all" ? (
+          <EmptyState
+            drawing={type === "post" ? "posts" : "pages"}
+            title={<FormattedMessage id={`list.empty.${type}`} />}
+            action={
+              <button
+                type="button"
+                disabled={create.isPending}
+                onClick={newEntry}
+                className={primaryButtonClass}
+              >
+                <FormattedMessage id={`list.empty.${type}.first`} />
+              </button>
+            }
+          >
+            <FormattedMessage id={`list.empty.${type}.hint`} />
+          </EmptyState>
+        ) : (
+          <EmptyState
+            icon={EMPTY_PARTS[view].icon}
+            title={
+              <FormattedMessage id={view === "trash" ? "list.emptyTrash" : `list.empty.${view}`} />
+            }
+          >
+            {EMPTY_PARTS[view].hint && (
+              <FormattedMessage
+                id={view === "trash" ? "list.emptyTrash.hint" : `list.empty.${view}.hint`}
+                values={{ days: TRASH_KEEP_DAYS }}
+              />
+            )}
+          </EmptyState>
+        ))}
 
       <ul className="card mt-5 divide-y divide-line px-4 empty:hidden sm:px-5">
         {rows?.map((entry, index) => (
           <li
             key={entry.id}
             data-entry-row={entry.id}
-            className="relative flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 [contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
+            className="relative flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5"
           >
             <EntryPicture
               entry={entry}
@@ -304,7 +364,7 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
                 // The whole row leads to it, but for what's on top of it.
                 <Link
                   href={`${path}/${entry.id}`}
-                  className="text-lg leading-snug font-semibold [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-brand"
+                  className="text-lg leading-snug font-semibold [overflow-wrap:anywhere] underline-offset-4 after:absolute after:-inset-x-2.5 after:inset-y-1 after:rounded-xl hover:underline hover:after:bg-ink/4 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-brand"
                 >
                   {entry.title || <FormattedMessage id="list.untitled" />}
                 </Link>
@@ -332,7 +392,7 @@ function EntryListScreen({ me, type }: { me: Me; type: EntryType }) {
                     <FormattedMessage id="list.homepage" />
                   </span>
                 )}
-                <EntryStatus entry={entry} />
+                <EntryStatus entry={entry} timeZone={me.site.timezone} />
                 <span className="text-sm text-muted sm:min-w-24 sm:text-right">
                   <FormattedDate value={entry.updatedAt} dateStyle="medium" />
                 </span>

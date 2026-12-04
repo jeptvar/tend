@@ -11,6 +11,7 @@ const ALL_ACTIONS: Action[] = [
   "entry:read",
   "entry:update",
   "entry:publish",
+  "entry:review",
   "entry:trash",
   "entry:delete",
   "media:list",
@@ -28,6 +29,8 @@ const ALL_ACTIONS: Action[] = [
   "ownership:transfer",
   "backup:download",
   "backup:restore",
+  "content:export",
+  "content:import",
 ];
 const ADMIN_ONLY: Action[] = [
   "entry:delete",
@@ -35,8 +38,12 @@ const ADMIN_ONLY: Action[] = [
   "design:manage",
   "settings:manage",
   "people:manage",
+  "content:export",
+  "content:import",
 ];
 const OWNER_ONLY: Action[] = ["backup:download", "backup:restore", "ownership:transfer"];
+/** Asking for a review is for someone who can't publish. */
+const WRITER_ONLY: Action[] = ["entry:review"];
 
 function actor(role: Actor["role"], id = "me"): Actor {
   return { id, role, isOwner: 0 };
@@ -51,7 +58,8 @@ describe("can", () => {
   });
 
   test.each(["admin", "editor"] as const)("%s can work on any content", (role) => {
-    const forEveryone = (name: Action) => !ADMIN_ONLY.includes(name) && !OWNER_ONLY.includes(name);
+    const forEveryone = (name: Action) =>
+      !ADMIN_ONLY.includes(name) && !OWNER_ONLY.includes(name) && !WRITER_ONLY.includes(name);
     for (const action of ALL_ACTIONS.filter(forEveryone)) {
       expect(can(actor(role), action, { authorId: "someone-else" })).toBe(true);
       expect(can(actor(role), action, { authorId: "someone-else", type: "page" })).toBe(true);
@@ -102,6 +110,15 @@ describe("can", () => {
     expect(can(writer, "entry:trash", { authorId: "me" })).toBe(false);
   });
 
+  test("a writer asks for a review of their own posts instead, and nobody else does", () => {
+    expect(can(actor("writer"), "entry:review", { authorId: "me", type: "post" })).toBe(true);
+    expect(can(actor("writer"), "entry:review", { authorId: "other" })).toBe(false);
+    expect(can(actor("writer"), "entry:review", { authorId: "me", type: "page" })).toBe(false);
+    for (const role of ["editor", "admin"] as const) {
+      expect(can(actor(role), "entry:review", { authorId: "me" })).toBe(false);
+    }
+  });
+
   test("a writer can't work on something when it isn't known whose it is", () => {
     expect(can(actor("writer"), "entry:read")).toBe(false);
     expect(can(actor("writer"), "entry:update", { authorId: null })).toBe(false);
@@ -119,11 +136,12 @@ describe("can", () => {
  * so a route guarded by the wrong action fails here.
  * - anyone: every account, Writers included.
  * - own: Writers only on their own posts and pictures; everyone else on anything.
+ * - writers: Writers on their own posts, and nobody else, who can publish instead.
  * - editors: Editors, Admins and the Owner.
  * - admins: Admins and the Owner.
  * - owner: the Owner alone.
  */
-type Who = "anyone" | "own" | "editors" | "admins" | "owner";
+type Who = "anyone" | "own" | "writers" | "editors" | "admins" | "owner";
 const WHO: Record<string, Who> = {
   "GET /overview": "anyone",
   "GET /overview/homepage": "anyone",
@@ -133,8 +151,11 @@ const WHO: Record<string, Who> = {
   "GET /entries/:id": "own",
   "PATCH /entries/:id": "own",
   "POST /entries/:id/publish": "editors",
+  "POST /entries/:id/request-review": "writers",
+  "DELETE /entries/:id/request-review": "writers",
   "POST /entries/:id/unpublish": "editors",
   "POST /entries/:id/undo-unpublish": "editors",
+  "POST /entries/:id/unschedule": "editors",
   "POST /entries/:id/trash": "editors",
   "POST /entries/:id/restore": "editors",
   "POST /entries/:id/discard-changes": "editors",
@@ -144,6 +165,9 @@ const WHO: Record<string, Who> = {
   "GET /revisions/:rid": "own",
   "POST /revisions/:rid/restore": "own",
   "GET /preview/:id": "own",
+  "GET /entries/:id/preview-links": "editors",
+  "POST /entries/:id/preview-links": "editors",
+  "DELETE /preview-links/:lid": "editors",
   "GET /media": "anyone",
   "POST /media": "anyone",
   "GET /media/:mid": "anyone",
@@ -159,6 +183,11 @@ const WHO: Record<string, Who> = {
   "PUT /settings/:key": "admins",
   "POST /settings/:key/undo": "admins",
   "POST /address": "admins",
+  "GET /domain": "admins",
+  "POST /domain/lookup": "admins",
+  "POST /domain/check": "admins",
+  "POST /domain/use": "admins",
+  "DELETE /domain": "admins",
   "GET /menus": "editors",
   "PUT /menus/:name": "editors",
   "POST /menus/:name/undo": "editors",
@@ -175,6 +204,12 @@ const WHO: Record<string, Who> = {
   "POST /backups": "admins",
   "GET /backups/download": "owner",
   "GET /backups/:bid/download": "owner",
+  "GET /exports/download": "admins",
+  "POST /imports/part": "admins",
+  "DELETE /imports/upload": "admins",
+  "POST /imports": "admins",
+  "GET /imports/:id": "admins",
+  "POST /imports/:id/undo": "admins",
   "GET /health": "admins",
   "GET /people": "admins",
   "POST /people/invites": "admins",
@@ -194,6 +229,8 @@ function allowed(who: Who, role: Role, writersOwn: boolean): boolean {
       return true;
     case "own":
       return role !== "writer" || writersOwn;
+    case "writers":
+      return role === "writer" && writersOwn;
     case "editors":
       return role !== "writer";
     case "admins":
@@ -325,7 +362,9 @@ describe("every admin route", () => {
         (await owner.post(`${ownersPost}/publish`, {}, { "If-Match": String(rev) })).status,
       ).toBe(200);
 
-      const isUpload = policy.method === "POST" && /^\/media(\/:mid\/replace)?$/.test(policy.path);
+      const isUpload =
+        policy.method === "POST" &&
+        /^\/(?:media(?:\/:mid\/replace)?|imports\/part)$/.test(policy.path);
       async function request(client: ReturnType<typeof browser>, row: typeof rows.owners) {
         const path = policy.path
           .replace(":id", row.entryId)

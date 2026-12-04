@@ -8,6 +8,8 @@
   "no_posts": "Ainda não há publicações.",
   "no_posts_tagged": "Ainda não há publicações com esta etiqueta.",
   "more_posts": "Mais publicações",
+  "all_posts": "Todas as publicações",
+  "read_more": "Ler mais",
   "newer": "Publicações mais recentes",
   "older": "Publicações anteriores",
   "not_found": "Página não encontrada",
@@ -19,5 +21,12 @@
   "contact": "Contacto",
   "call": "Ligar para {phone}",
   "hours": "Horário",
-  "closed": "Fechado"
+  "closed": "Fechado",
+  "business_none": "A morada, o telefone e o horário aparecem aqui assim que forem adicionados nas Definições.",
+  "password_needed": "Este site precisa de uma palavra-passe.",
+  "password_label": "Palavra-passe",
+  "password_button": "Abrir o site",
+  "password_wrong": "A palavra-passe não está correta. Verifique-a e tente novamente.",
+  "password_missing": "Introduza a palavra-passe para abrir o site.",
+  "password_wait": "Demasiadas tentativas. Aguarde alguns minutos e tente novamente."
 }

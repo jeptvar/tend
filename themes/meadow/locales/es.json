@@ -8,6 +8,8 @@
   "no_posts": "Todavía no hay entradas.",
   "no_posts_tagged": "Todavía no hay entradas con esta etiqueta.",
   "more_posts": "Más entradas",
+  "all_posts": "Todas las entradas",
+  "read_more": "Leer más",
   "newer": "Entradas más recientes",
   "older": "Entradas anteriores",
   "not_found": "Página no encontrada",
@@ -19,5 +21,12 @@
   "contact": "Contacto",
   "call": "Llamar al {phone}",
   "hours": "Horario",
-  "closed": "Cerrado"
+  "closed": "Cerrado",
+  "business_none": "La dirección, el teléfono y el horario aparecerán aquí cuando se añadan en Ajustes.",
+  "password_needed": "Este sitio necesita una contraseña.",
+  "password_label": "Contraseña",
+  "password_button": "Abrir el sitio",
+  "password_wrong": "La contraseña no es correcta. Revísala y vuelve a intentarlo.",
+  "password_missing": "Escribe la contraseña para abrir el sitio.",
+  "password_wait": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
 }

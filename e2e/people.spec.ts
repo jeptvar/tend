@@ -191,6 +191,36 @@ test("Account: someone changes their name, email and password, and signs out eve
   await expect(page.getByText("Signed in as Samira Lee")).toBeVisible();
 });
 
+test("Account: where you're signed in, and a phone signed out from the computer", async ({
+  page,
+  browser,
+  signedIn,
+}) => {
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+  });
+  const phone = await context.newPage();
+  await phone.goto(`${signedIn.base}/admin/login`);
+  await phone.getByLabel("Email").fill(OWNER.email);
+  await phone.getByLabel("Password", { exact: true }).fill(OWNER.password);
+  await phone.getByRole("button", { name: "Sign in" }).click();
+  await expect(phone.getByRole("link", { name: "Overview" })).toBeVisible();
+
+  await page.goto(`${signedIn.base}/admin/account`);
+  const places = page.getByRole("region", { name: "Where you're signed in" }).getByRole("listitem");
+  await expect(places).toHaveCount(2);
+  await expect(places.first()).toContainText("This device");
+  await expect(places.nth(1)).toContainText("Safari on iPhone");
+  await expect(places.nth(1)).toContainText("Last used in the last hour");
+  await places.nth(1).getByRole("button", { name: "Sign out on Safari on iPhone" }).click();
+  await expect(page.getByText("Signed out on Safari on iPhone.")).toBeVisible();
+  await expect(places).toHaveCount(1);
+  await phone.reload();
+  await expect(phone.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await context.close();
+});
+
 test("Account: the admin can be light or dark whatever the device is, and remembers it", async ({
   page,
   signedIn,

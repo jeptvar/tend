@@ -26,7 +26,7 @@ function pictures() {
     503,
     "pictures_unavailable",
     "Tend can't prepare pictures on this server, so that wasn't done.",
-    { fix: "Everything else works. Ask whoever looks after this server to look at Help." },
+    { fix: "Everything else works. Ask whoever looks after this server to look at Site Health." },
   );
 }
 
@@ -858,6 +858,25 @@ export async function processImage(
   const load = { inputBytes: input.length, threads: threadsFor(plan) };
   const meta = await readHeader(input, format, plan.budget, load);
   return inTurn(workingSet(meta, format, load), load.threads, () => prepare(input, format, meta));
+}
+
+/** What a picture or file of this kind is stored as: its type, and the ending of its name. */
+export function storedAs(format: ImageFormat | "pdf"): { mime: string; ext: string } {
+  return { mime: MIME[format], ext: EXTENSION[format] };
+}
+
+/**
+ * Checks a picture that was prepared already, by another Tend, without preparing it again: its
+ * header is checked as an upload's is, its first bytes, frames and pixels and whether this
+ * server has room for it, so nothing reaches the site that an upload couldn't. Its size,
+ * turned upright.
+ */
+export async function checkPrepared(
+  input: Buffer,
+  format: ImageFormat,
+): Promise<{ width: number; height: number }> {
+  const load = { inputBytes: input.length, threads: threadsFor(PLAN) };
+  return uprightSize(await readHeader(input, format, PLAN.budget, load));
 }
 
 export function processFile(input: Buffer): ProcessedFile {

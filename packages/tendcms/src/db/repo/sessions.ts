@@ -8,10 +8,18 @@ const SLIDING_MS = 14 * 24 * 60 * 60 * 1000;
 export const ABSOLUTE_MS = 60 * 24 * 60 * 60 * 1000;
 // Extending on every request would mean a database write per request.
 const EXTEND_AFTER_MS = 60 * 60 * 1000;
+/**
+ * How long the password, once typed, holds for what asks for it again (sudo mode, PLAN.md
+ * §12). A few changes in a row ask once, and a device left signed in can't be used for them.
+ */
+export const RECENT_PASSWORD_MS = 10 * 60 * 1000;
 
-function tokenId(token: string): string {
+/** The ID a session is stored under: the hash of its token, which only its cookie holds. */
+export function storedSessionId(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
+
+const tokenId = storedSessionId;
 
 /**
  * Starts a session, but only if the password is still the one just checked. Checking
@@ -50,6 +58,8 @@ export async function createSessionIfPasswordUnchanged(
           expiresAt: input.now + SLIDING_MS,
           userAgent: input.userAgent,
           ipPrefix: input.ipPrefix,
+          // Signing in is typing the password.
+          confirmedAt: input.now,
         })
         .run();
       return token;
@@ -78,6 +88,25 @@ export async function findSessionUser(
     orm.update(sessions).set({ lastUsedAt: now, expiresAt }).where(eq(sessions.id, id)).run();
   }
   return row.user;
+}
+
+/** Whether the password was typed in this session in the last 10 minutes. */
+export function passwordIsRecent(orm: Orm, token: string, now: number): boolean {
+  const row = orm
+    .select({ confirmedAt: sessions.confirmedAt })
+    .from(sessions)
+    .where(eq(sessions.id, tokenId(token)))
+    .get();
+  return row?.confirmedAt != null && now - row.confirmedAt <= RECENT_PASSWORD_MS;
+}
+
+/** The password was just typed again in this session. */
+export function notePasswordTyped(orm: Orm, token: string, now: number): void {
+  orm
+    .update(sessions)
+    .set({ confirmedAt: now })
+    .where(eq(sessions.id, tokenId(token)))
+    .run();
 }
 
 export async function deleteSession(orm: Orm, token: string): Promise<void> {

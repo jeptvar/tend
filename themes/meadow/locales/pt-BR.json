@@ -1,5 +1,12 @@
 {
   "elsewhere": "Em outros lugares",
   "address": "Endereço",
-  "contact": "Contato"
+  "contact": "Contato",
+  "read_more": "Leia mais",
+  "business_none": "O endereço, o telefone e o horário aparecem aqui assim que forem adicionados em Configurações.",
+  "password_needed": "Este site precisa de uma senha.",
+  "password_label": "Senha",
+  "password_wrong": "A senha não está correta. Verifique e tente de novo.",
+  "password_missing": "Digite a senha para abrir o site.",
+  "password_wait": "Muitas tentativas. Aguarde alguns minutos e tente de novo."
 }

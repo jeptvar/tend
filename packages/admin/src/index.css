@@ -165,6 +165,16 @@ body {
   border-radius: 1.125rem;
 }
 
+/* Squares behind a picture with see-through parts, which show through them. */
+@utility checker {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(
+    color-mix(in srgb, var(--color-sunken) 70%, transparent) 0 25%,
+    transparent 0 50%
+  );
+  background-size: 1rem 1rem;
+}
+
 /*
  * A box that grows with its words: out of sight, in the same place, are the same words, which
  * take up as much room as they need.

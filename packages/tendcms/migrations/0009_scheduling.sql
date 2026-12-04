@@ -1,0 +1,1 @@
+ALTER TABLE `entries` ADD `scheduled_by` text REFERENCES users(id) ON DELETE SET NULL;

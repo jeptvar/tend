@@ -15,12 +15,15 @@ const MAY_ASK_FIRST = [
 /** Every dialog in the admin, in the order it's written, and the question, if it's one. */
 const DIALOGS: Record<string, { is: string; asks?: string }[]> = {
   "components/AdminLayout.tsx": [{ is: "the menu on phones" }],
+  "components/HowToUpdate.tsx": [{ is: "how to update, where Tend runs" }],
   "components/MediaPicker.tsx": [{ is: "choosing a picture or file" }],
+  "components/PasswordAgain.tsx": [{ is: "your password again, before what only you should do" }],
   "editor/AltDialog.tsx": [{ is: "describing a picture" }],
   "editor/HistoryDialog.tsx": [{ is: "earlier versions" }],
   "editor/LinkDialog.tsx": [{ is: "a link or a button" }],
   "editor/PreviewDialog.tsx": [{ is: "the preview" }],
   "editor/PublishDialog.tsx": [{ is: "it's published" }, { is: "the review before publishing" }],
+  "editor/SectionPicker.tsx": [{ is: "choosing a kind of section" }],
   "routes/Editor.tsx": [{ is: "a post's or page's settings, where there's no room beside it" }],
   "routes/Entries.tsx": [{ is: "a post or page, forever", asks: "Delete forever" }],
   "routes/Media.tsx": [
@@ -32,6 +35,8 @@ const DIALOGS: Record<string, { is: string; asks?: string }[]> = {
     { is: "handing the site over", asks: "Transfer ownership" },
   ],
   "routes/Settings.tsx": [{ is: "putting the site back as it was", asks: "Restore backup" }],
+  // What bringing a file in would add, before anything is: what's added can be taken back out.
+  "routes/settings/Content.tsx": [{ is: "what's in a file of content, before bringing it in" }],
   "routes/SiteMenu.tsx": [{ is: "adding a link to the menu" }],
 };
 

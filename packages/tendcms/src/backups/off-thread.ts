@@ -1,10 +1,12 @@
 import type { Writable } from "node:stream";
 import { finished } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
+import type { ContentSource } from "../portable/export.ts";
+import type { ContentManifest } from "../portable/format.ts";
 import type { BackupManifest } from "./format.ts";
 import type { BackupSource } from "./write.ts";
 
-// Starts backup-worker.ts, and passes on what it makes.
+// Starts backup-worker.ts, and passes on what it makes: a backup, a copy, or a site's content.
 
 export type WorkerTask =
   | {
@@ -17,7 +19,8 @@ export type WorkerTask =
       site: string;
       now: number;
     }
-  | { kind: "snapshot"; dbPath: string; backupsDir: string; name: string; check: boolean };
+  | { kind: "snapshot"; dbPath: string; backupsDir: string; name: string; check: boolean }
+  | { kind: "content"; dbPath: string; uploadsDir: string; appVersion: string; now: number };
 
 type Message =
   | { kind: "chunk"; bytes: Uint8Array }
@@ -72,12 +75,12 @@ function start<Result>(task: WorkerTask, out?: Writable): Promise<Result> {
     });
     worker.on("error", fail);
     worker.on("exit", (code) => {
-      if (code !== 0) fail(new Error(`The thread making a backup stopped (${code}).`));
+      if (code !== 0) fail(new Error(`The thread making a copy or a zip stopped (${code}).`));
     });
     out?.once("close", () => {
       if (settled || made) return;
       // Whoever it was for has gone.
-      fail(new Error("The backup's destination closed before it was done."));
+      fail(new Error("The download's destination closed before it was done."));
       worker.postMessage("stop");
       const timer = setTimeout(() => void worker.terminate(), STOP_MS);
       timer.unref();
@@ -94,6 +97,16 @@ export function writeBackupOffThread(
 ): Promise<BackupManifest> {
   const task: WorkerTask = { kind: "backup", dbPath: db.name, ...source, now: now.getTime() };
   return start<BackupManifest>(task, out);
+}
+
+/** Writes a site's content to `out`, as writeContent does, without holding up the site. */
+export function writeContentOffThread(
+  { db, ...source }: ContentSource,
+  out: Writable,
+  now = new Date(),
+): Promise<ContentManifest> {
+  const task: WorkerTask = { kind: "content", dbPath: db.name, ...source, now: now.getTime() };
+  return start<ContentManifest>(task, out);
 }
 
 /** Saves a gzipped copy of the database, as saveSnapshot does, without holding up the site. */

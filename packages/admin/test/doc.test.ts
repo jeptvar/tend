@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { findChecks, linkedIds } from "../src/editor/checks.ts";
-import { cleanDoc, docToText, isAllowedHref } from "../src/lib/doc.ts";
+import { cleanDoc, docToText, isAllowedHref, LABEL_LENGTH, leadText } from "../src/lib/doc.ts";
 import { toHref } from "../src/lib/href.ts";
 
 function paragraph(...content: unknown[]) {
@@ -164,6 +164,63 @@ describe("docToText", () => {
   });
 });
 
+describe("leadText", () => {
+  const heading = (words: string) => ({
+    type: "heading",
+    attrs: { level: 2 },
+    content: words ? [text(words)] : [],
+  });
+  const section = (...content: unknown[]) => ({
+    type: "section",
+    attrs: { kind: "intro", preset: "1", tone: "none", align: "left" },
+    content,
+  });
+  const lead = (...content: unknown[]) => leadText(cleanDoc({ content } as never));
+
+  test("is the first paragraph's words, and not a section's label above its heading", () => {
+    expect(
+      lead(section(paragraph(text("Bakery")), heading("Bread"), paragraph(text("Baked nightly.")))),
+    ).toBe("Baked nightly.");
+    // Without a heading after it, or with one that says nothing, a line is just a line.
+    expect(lead(section(paragraph(text("Only words"))))).toBe("Only words");
+    expect(lead(section(paragraph(text("Before nothing")), heading("")))).toBe("Before nothing");
+    // Only the line straight before the first heading is a label.
+    expect(lead(section(paragraph(text("One")), paragraph(text("Two")), heading("Three")))).toBe(
+      "One",
+    );
+    expect(lead(paragraph(text("On the page")), section(heading("Later")))).toBe("On the page");
+  });
+
+  test("a sentence isn't a label, and neither is the line before a part's Subheading", () => {
+    const sixty = "Sixty letters and spaces, which is as long as a label can be";
+    expect(sixty).toHaveLength(LABEL_LENGTH);
+    const after = paragraph(text("After the heading."));
+    expect(lead(section(paragraph(text(sixty)), heading("Bread"), after))).toBe(
+      "After the heading.",
+    );
+    expect(lead(section(paragraph(text(`${sixty}!`)), heading("Bread"), after))).toBe(`${sixty}!`);
+    const part = { type: "heading", attrs: { level: 3 }, content: [text("Sourdough")] };
+    for (const kind of ["columns", "numbers", "questions"]) {
+      const withParts = (...content: unknown[]) => ({
+        type: "section",
+        attrs: { kind, preset: "1", tone: "none", align: "left" },
+        content,
+      });
+      // The line before the first part is the section's own words.
+      expect(lead(withParts(paragraph(text("What we bake")), part, after)), kind).toBe(
+        "What we bake",
+      );
+      // Above the section's own heading, it's a label.
+      expect(
+        lead(withParts(paragraph(text("What we bake")), heading("Three things"), part, after)),
+        kind,
+      ).toBe("After the heading.");
+    }
+    // Where a section has no parts, a Subheading is its own heading like any other.
+    expect(lead(section(paragraph(text("Open today")), part, after))).toBe("After the heading.");
+  });
+});
+
 describe("isAllowedHref", () => {
   test.each([
     "https://example.com",
@@ -254,6 +311,53 @@ describe("findChecks", () => {
     expect(findChecks(doc, [], null)).toEqual([
       { id: "check.skippedHeading", target: { kind: "heading", index: 0 } },
     ]);
+  });
+
+  test("a section's parts are at the level the site draws them, and a figure is no heading", () => {
+    const heading = (level: number, words: string) => ({
+      type: "heading",
+      attrs: { level },
+      content: words ? [text(words)] : [],
+    });
+    const section = (kind: string, ...content: unknown[]) => ({
+      type: "section",
+      attrs: { kind, preset: "1", tone: "none", align: "left" },
+      content,
+    });
+    const checks = (...content: unknown[]) =>
+      findChecks(cleanDoc({ content } as never), [], null).map(({ id }) => id);
+    // Numbers are figures, each with a line under it: nothing is skipped by starting there.
+    expect(checks(section("numbers", heading(3, "1987"), paragraph(text("Since"))))).toEqual([]);
+    // With no heading of their own, the parts' headings are the section's.
+    expect(
+      checks(
+        section("columns", heading(3, "One"), paragraph(text("First.")), heading(3, "Two")),
+        section(
+          "questions",
+          paragraph(text("Asked")),
+          heading(3, "Open?"),
+          paragraph(text("Yes.")),
+        ),
+      ),
+    ).toEqual([]);
+    // Under the section's heading they're a level down, where they were written.
+    expect(checks(section("columns", heading(2, "Three things"), heading(3, "One")))).toEqual([]);
+    // A heading with no words isn't one, so the parts under it are the section's still.
+    expect(
+      checks(section("columns", heading(2, ""), heading(3, "One"), heading(4, "Under it"))),
+    ).toEqual(["check.skippedHeading"]);
+    // In any other section, and on the page itself, a Subheading is what it says it is.
+    expect(checks(section("intro", heading(3, "Too deep")))).toEqual(["check.skippedHeading"]);
+    // What's found again is counted by where it comes among every heading, figures as well.
+    expect(
+      findChecks(
+        cleanDoc({
+          content: [section("numbers", heading(3, "1")), heading(2, "A"), heading(4, "B")],
+        } as never),
+        [],
+        null,
+      ),
+    ).toEqual([{ id: "check.skippedHeading", target: { kind: "heading", index: 2 } }]);
   });
 
   test("points out links to what isn't on the site, or doesn't exist", () => {

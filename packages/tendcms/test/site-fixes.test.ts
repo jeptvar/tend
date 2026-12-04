@@ -268,6 +268,54 @@ describe("site-2: see-through pictures show what's behind them", () => {
   });
 });
 
+describe("a picture in one of a section's parts, and the face in a Big quote", () => {
+  const part = imagePlaceholder({ id: ID, size: "item" });
+
+  test("a photo fills the top of its card, at the size a card is", () => {
+    const photo = shown(part, stored({ width: 1600, height: 1200, variants: [480, 960, 1600] }));
+    expect(photo).toMatch(/^<figure class="t-image t-size-item"><img /);
+    expect(photo).toContain('sizes="(min-width: 82rem) 24rem, (min-width: 46rem) 46vw, 100vw"');
+    // Just as wide as a part is, it's still a photo.
+    expect(shown(part, stored({ width: 384, height: 288, variants: [384] }))).toContain(
+      "t-size-item",
+    );
+  });
+
+  test("a small picture, or one with see-through parts, is shown whole and never blown up", () => {
+    // Narrower than a part: at its own shape and no taller than 72 px, so it's sized from that.
+    const small = shown(part, stored({ width: 300, height: 200, variants: [300] }));
+    expect(small).toMatch(/^<figure class="t-image t-size-mark"><img /);
+    expect(small).toContain('sizes="108px"');
+    // A drawing or a logo, however big its file: Media keeps no colour for a see-through one.
+    const drawing = shown(
+      part,
+      stored({ width: 512, height: 512, variants: [480, 512], dominantColor: null }),
+    );
+    expect(drawing).toMatch(/^<figure class="t-image t-size-mark"><img /);
+    expect(drawing).toContain('sizes="72px"');
+    expect(drawing).not.toContain("style=");
+    // And it's never said to be wider than it is.
+    const tiny = shown(
+      part,
+      stored({ width: 48, height: 48, variants: [48], dominantColor: null }),
+    );
+    expect(tiny).toContain('sizes="48px"');
+    // Only in a part: anywhere else, a small picture is a picture as it was.
+    expect(shown(imagePlaceholder({ id: ID, size: "normal" }), stored({ width: 300 }))).toContain(
+      "t-size-normal",
+    );
+  });
+
+  test("the face of whoever is quoted is small, whatever size its file is", () => {
+    const face = shown(
+      imagePlaceholder({ id: ID, size: "face" }),
+      stored({ width: 800, height: 800, variants: [480, 800] }),
+    );
+    expect(face).toMatch(/^<figure class="t-image t-size-face"><img /);
+    expect(face).toContain('sizes="5rem"');
+  });
+});
+
 describe("site-3: words the theme gives a picture win over Media's decorative mark", () => {
   test("a logo marked decorative in Media still names the home link", async () => {
     const made = await makeApp();
@@ -340,12 +388,12 @@ describe("site-4: a changed accent in dark mode", () => {
     expect(readableOn("#1f6f4a", ["#ffffff"])).toBe("#1f6f4a");
   });
 
-  test("links in the Contact page's Muted section are readable in dark mode", async () => {
+  test("links in the homepage's Muted section are readable in dark mode", async () => {
     const made = await makeApp();
     const owner = await setUp(made, { starter: "business" });
     const current = await (await owner.get("/api/admin/design")).json();
     await design(owner, { theme: { ...current.value.theme, accent: "#1d4ed8" } });
-    const { html } = await page(made, "/contact");
+    const { html } = await page(made, "/");
     expect(html).toContain("t-tone-muted");
     const dark = html.match(
       /prefers-color-scheme: dark\)\s*\{\s*:root\s*\{\s*--tend-accent:\s*(#[0-9a-f]{6})/,

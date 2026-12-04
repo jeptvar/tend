@@ -100,6 +100,9 @@ export function registerOverviewRoutes(routing: Routing, options: OverviewRouteO
       homeId: homeId(orm),
       changes: { entries: await part("changes"), count: counts.changes },
       drafts: { entries: await part("drafts"), count: counts.drafts },
+      scheduled: { entries: await part("scheduled"), count: counts.scheduled },
+      // For a Writer, their own, waiting. For everyone else, what they could publish.
+      review: { entries: await part("review"), count: counts.review },
       steps: await steps(user),
       activity: recentActivity(orm, {
         viewer: user,

@@ -4,10 +4,12 @@ import type { WorkerTask } from "./backups/off-thread.ts";
 import { writeBackup } from "./backups/write.ts";
 import { openDatabase } from "./db/client.ts";
 import { saveSnapshot } from "./db/migrate.ts";
+import { writeContent } from "./portable/export.ts";
 
-// Copies of the site's data and backup zips are made here, in a thread of their own with its
-// own connection to the database (PLAN.md §7), so the site answers as quickly meanwhile. WAL
-// lets it read while Tend writes. See backups/off-thread.ts, which starts it.
+// Copies of the site's data, backup zips and zips of its content are made here, in a thread of
+// their own with its own connection to the database (PLAN.md §7), so the site answers as
+// quickly meanwhile. WAL lets it read while Tend writes. See backups/off-thread.ts, which
+// starts it.
 
 const port = parentPort;
 if (!port) throw new Error("This only runs as a worker thread.");
@@ -47,11 +49,14 @@ async function run(): Promise<void> {
       if (message === "more") out.more();
       else out.destroy();
     });
-    const manifest = await writeBackup(
-      { ...task, db, secretKey: Buffer.from(task.secretKey) },
-      out,
-      new Date(task.now),
-    );
+    const manifest =
+      task.kind === "content"
+        ? await writeContent({ ...task, db }, out, new Date(task.now))
+        : await writeBackup(
+            { ...task, db, secretKey: Buffer.from(task.secretKey) },
+            out,
+            new Date(task.now),
+          );
     port?.postMessage({ kind: "done", result: manifest });
   } finally {
     db.close();

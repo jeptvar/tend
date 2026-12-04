@@ -44,6 +44,10 @@ export interface Config {
   isPublic: boolean;
   /** Off on a local site, so edits to a template show on refresh. */
   pageCacheBytes: number;
+  /** TEND_RECOVERY: the last resort for an Owner who's locked out with nothing left (J7). */
+  recovery: boolean;
+  /** TEND_UPDATE_CHECK: whether Tend looks for updates once a week (PLAN.md J9). */
+  updateCheck: boolean;
 }
 
 /** A problem the person running Tend has to fix. */
@@ -228,6 +232,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     setupPassword: parseSetupPassword(env.TEND_SETUP_CODE),
     pageCacheBytes: parsePageCacheBytes(env.TEND_CACHE_MB, publicUrl, platform),
     isPublic: publicUrl ? !isLocalAddress(publicUrl) : HTTPS_PLATFORMS.includes(platform),
+    // Set at all, other than to 0: someone locked out shouldn't have to get the value right.
+    recovery: (env.TEND_RECOVERY ?? "").trim() !== "" && env.TEND_RECOVERY?.trim() !== "0",
+    // On unless it's turned off, in any of the ways people write "off".
+    updateCheck: !/^(0|false|off|no)$/i.test((env.TEND_UPDATE_CHECK ?? "").trim()),
   };
 }
 

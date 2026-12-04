@@ -24,13 +24,14 @@ import { type MediaItem, uploadWords, useMediaItems } from "../lib/media.ts";
 import type { EntryType } from "../lib/queries.ts";
 import { AltDialog } from "./AltDialog.tsx";
 import type { CheckTarget } from "./checks.ts";
-import { INSERT_ITEMS, type InsertItem, matchingItems } from "./commands.ts";
+import { INSERT_ITEMS, type InsertItem, insertSection, matchingItems } from "./commands.ts";
 import { editorExtensions } from "./extensions.ts";
 import { UPLOAD_META } from "./ImageNode.tsx";
 import { LinkDialog } from "./LinkDialog.tsx";
 import type { RemovedSection } from "./nodes.tsx";
 import { tidyPasted } from "./paste.ts";
 import "./page.css";
+import { SectionPicker } from "./SectionPicker.tsx";
 import type { SlashState } from "./slash.ts";
 import { forgetUpload, getUpload, isUploading, startUpload } from "./uploads.ts";
 
@@ -415,7 +416,10 @@ function Toolbar({
         </Tool>
         <Gap className="max-md:hidden" />
         <ToolMenu
-          choices={items.map(({ id, icon }) => ({ id, icon, name: nameOf(id) }))}
+          // The kinds of section are behind Section, each with a drawing of it.
+          choices={items
+            .filter((item) => !item.section)
+            .map(({ id, icon }) => ({ id, icon, name: nameOf(id) }))}
           onChoose={fromMenu(insert)}
           disabled={locked}
           atEnd
@@ -787,6 +791,8 @@ export function BodyEditor({
   // Picking a picture, and what for: the text, or a Picture and text section.
   const [picking, setPicking] = useState<null | { use?: (mediaId: string) => void }>(null);
   const [describing, setDescribing] = useState<string | null>(null);
+  // Choosing a kind of section, and where it'll go: after another, or where the cursor is.
+  const [adding, setAdding] = useState<null | { at?: number }>(null);
   const [startingDoc] = useState(() => toEditorDoc(initial));
   /** When someone last changed the words, as opposed to an upload arriving. */
   const lastTyped = useRef(0);
@@ -817,6 +823,7 @@ export function BodyEditor({
         onPickImage: (use) => setPicking({ use }),
         onUploaded: (item, startedAt) => uploadedRef.current(item, startedAt),
         onSectionRemoved: (removed) => sectionRemovedRef.current(removed),
+        onAddSection: (at) => setAdding({ at }),
         canEditBusiness,
         slash: {
           items: (query) =>
@@ -889,10 +896,16 @@ export function BodyEditor({
     },
   });
 
+  /** The admin's own words, for what a new section starts with. */
+  const words = (id: string) => intl.formatMessage({ id });
+  const askForImage = (use?: (mediaId: string) => void) => setPicking(use ? { use } : {});
+
   function runItem(item: InsertItem) {
     const worked = item.run(editor, {
       askForButton: () => setAsk({ kind: "newButton" }),
-      askForImage: (use) => setPicking(use ? { use } : {}),
+      askForImage,
+      askForSection: () => setAdding({}),
+      words,
     });
     if (!worked) notifyMessages(["editor.cantGoHere"]);
   }
@@ -1104,6 +1117,20 @@ export function BodyEditor({
                 },
               })}
           onClose={() => backToText(editor, () => setPicking(null))}
+        />
+      )}
+      {adding && (
+        <SectionPicker
+          onClose={() => backToText(editor, () => setAdding(null))}
+          onPick={(kind) => {
+            const { at } = adding;
+            // A picture beside words asks for its picture next, and that takes the keyboard.
+            if (kind.pictureFirst) setAdding(null);
+            else backToText(editor, () => setAdding(null));
+            if (!insertSection(editor, kind, { askForImage, words }, at)) {
+              notifyMessages(["editor.cantGoHere"]);
+            }
+          }}
         />
       )}
       {describing && (

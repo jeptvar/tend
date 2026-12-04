@@ -84,7 +84,7 @@ export function installedPackages(site) {
 export async function checkStarts(site, installed) {
   const tend = spawn(process.execPath, [join(installed, "dist", "cli.mjs"), "start"], {
     cwd: site,
-    env: { ...process.env, PORT: "0", TEND_ADMIN_DEV_URL: "" },
+    env: { ...process.env, PORT: "0", TEND_ADMIN_DEV_URL: "", TEND_UPDATE_CHECK: "0" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   try {

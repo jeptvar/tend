@@ -183,7 +183,10 @@ describe("what templates can use", () => {
     expect(
       await style({ "partials/fonts.liquid": ":root { --own: {{ design.fonts }}; }" }),
     ).toEqual({ css: ":root { --own: a; }", accent: null, accentDark: null });
-    expect((await style({ "partials/fonts.liquid": '{% menu "sidebar" %}' })).css).toBe("");
+    // A mistake in them is Meadow's instead, as on the site: Clean, each device's own.
+    expect((await style({ "partials/fonts.liquid": '{% menu "sidebar" %}' })).css).toContain(
+      '"Segoe UI Variable Text"',
+    );
     // Meadow's, for a theme with none of its own, and only for a choice of Meadow's.
     expect((await style({})).css).toBe("");
     const { owner } = await siteWith({

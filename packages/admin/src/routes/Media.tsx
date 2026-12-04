@@ -8,11 +8,13 @@ import {
   secondaryButtonClass,
   textLinkClass,
 } from "../components/AuthLayout.tsx";
-import { Dialog } from "../components/Dialog.tsx";
+import { Dialog, DialogHeading } from "../components/Dialog.tsx";
+import { EmptyState } from "../components/EmptyState.tsx";
 import { Icon } from "../components/icons.tsx";
 import { PicturesNotice } from "../components/PicturesNotice.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { Tabs } from "../components/Tabs.tsx";
+import { isSeeThrough, Thumbnail } from "../components/Thumbnail.tsx";
 import { showToast } from "../components/Toast.tsx";
 import { Waiting } from "../components/Waiting.tsx";
 import { api, errorText } from "../lib/api.ts";
@@ -44,7 +46,8 @@ const SITE_USE_LABELS = {
   menu: "menu.title",
 } as const;
 
-const TRASH_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const TRASH_KEEP_DAYS = 30;
+const TRASH_KEEP_MS = TRASH_KEEP_DAYS * 24 * 60 * 60 * 1000;
 const SEARCH_DELAY_MS = 250;
 
 interface Upload {
@@ -253,31 +256,6 @@ function useDropTarget(onFiles: (files: File[]) => void) {
   return dragging;
 }
 
-export function Thumbnail({ item, className = "" }: { item: MediaItem; className?: string }) {
-  if (item.kind === "file" || !item.thumbUrl) {
-    return (
-      <span
-        aria-hidden="true"
-        className={`flex items-center justify-center bg-ink/5 text-sm font-semibold text-muted ${className}`}
-      >
-        PDF
-      </span>
-    );
-  }
-  return (
-    <img
-      src={item.thumbUrl}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      width={item.width ?? undefined}
-      height={item.height ?? undefined}
-      style={{ backgroundColor: item.dominantColor ?? undefined }}
-      className={`object-cover ${className}`}
-    />
-  );
-}
-
 /**
  * After something leaves the list, focus goes to the heading rather than to a tile that's
  * about to disappear. After the dialog has handed focus back, which it does first.
@@ -443,13 +421,50 @@ function MediaScreen({ me }: { me: Me }) {
       </p>
 
       {!list.data && <Waiting query={list} />}
-      {items?.length === 0 && (
-        <p className="dashed mt-5 px-6 py-12 text-center text-muted">
-          <FormattedMessage
-            id={trashed ? "list.emptyTrash" : search ? "media.noMatches" : "media.empty"}
-          />
-        </p>
-      )}
+      {items?.length === 0 &&
+        (search ? (
+          <EmptyState
+            icon="search"
+            title={<FormattedMessage id="media.noMatches" />}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setTyped("");
+                  setSearch("");
+                  // This button goes with what it says, and focus shouldn't go with it.
+                  document.getElementById(searchId)?.focus();
+                }}
+                className={textLinkClass}
+              >
+                <FormattedMessage id="list.clearSearch" />
+              </button>
+            }
+          >
+            <FormattedMessage id="media.noMatches.hint" />
+          </EmptyState>
+        ) : trashed ? (
+          <EmptyState icon="trash" title={<FormattedMessage id="list.emptyTrash" />}>
+            <FormattedMessage id="list.emptyTrash.hint" values={{ days: TRASH_KEEP_DAYS }} />
+          </EmptyState>
+        ) : (
+          <EmptyState
+            dropZone
+            drawing="media"
+            title={<FormattedMessage id="media.empty" />}
+            action={
+              <button
+                type="button"
+                onClick={() => picker.current?.click()}
+                className={primaryButtonClass}
+              >
+                <FormattedMessage id="media.choose" />
+              </button>
+            }
+          >
+            <FormattedMessage id="media.empty.hint" />
+          </EmptyState>
+        ))}
 
       <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(9.5rem,100%),1fr))] gap-4 empty:hidden sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] sm:gap-5">
         {items?.map((item) => (
@@ -459,12 +474,26 @@ function MediaScreen({ me }: { me: Me }) {
               onClick={() => setOpen(item)}
               className="card group flex h-full w-full min-w-0 flex-col overflow-hidden text-left hover:border-brand focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
-              <Thumbnail item={item} className="aspect-[4/3] w-full" />
+              <Thumbnail
+                item={item}
+                className={`aspect-[4/3] w-full ${trashed ? "opacity-60" : ""}`}
+              />
               <span className="grid w-full gap-0.5 px-3.5 py-2.5">
                 <span className="truncate font-medium group-hover:underline">{item.name}</span>
-                {needsDescription(item) && (
+                {/* What it's described as, which is what Search looks through besides its name. */}
+                {needsDescription(item) ? (
                   <span className="text-sm text-wait">
                     <FormattedMessage id="media.noDescription" />
+                  </span>
+                ) : (
+                  <span className="truncate text-sm text-muted">
+                    {item.kind === "file" ? (
+                      formatBytes(item.sizeBytes, intl.locale)
+                    ) : item.alt ? (
+                      item.alt
+                    ) : (
+                      <FormattedMessage id="media.decoration" />
+                    )}
                   </span>
                 )}
               </span>
@@ -677,16 +706,13 @@ function MediaDetails({
   return (
     <Dialog labelledBy={headingId} onClose={onClose}>
       <div className="grid gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id={headingId} className="min-w-0 text-xl font-bold [overflow-wrap:anywhere]">
-            {item.name}
-          </h2>
-          <button type="button" onClick={onClose} className={`${textLinkClass} shrink-0`}>
-            <FormattedMessage id="common.close" />
-          </button>
-        </div>
+        <DialogHeading id={headingId} onClose={onClose}>
+          {item.name}
+        </DialogHeading>
         {isImage && item.previewUrl ? (
-          <div className="flex justify-center rounded-xl bg-sunken">
+          <div
+            className={`flex justify-center rounded-xl ${isSeeThrough(item) ? "checker" : "bg-sunken"}`}
+          >
             {/* As wide as the picture, so where it's pressed is where in the picture that is. */}
             <div className="relative">
               {/* biome-ignore lint/a11y/useKeyWithClickEvents: the sliders below are the way by keyboard */}

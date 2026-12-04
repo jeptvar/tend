@@ -8,7 +8,7 @@ Tend prepares pictures with sharp, a component made for your system. It couldn't
 
 ## What to do
 
-- Sign in as an Admin and open Help in the admin. It says why the component couldn't load.
+- Sign in as an Admin and open **Settings**, then **Site Health**, in the admin. It says why the component couldn't load.
 - Install Tend again, on the computer it runs on: delete `node_modules`, then `npm install`, then start Tend again.
 - On Alpine Linux or another system without glibc, use the [Docker version](../own-server.md).
 - On a virtual machine whose processor is too old, choose a newer processor type for it, such as `host`.

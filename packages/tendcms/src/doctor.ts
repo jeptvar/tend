@@ -52,6 +52,11 @@ export const ok = (text: string): Finding => ({ kind: "OK", text });
 export const look = (text: string): Finding => ({ kind: "LOOK", text });
 export const fix = (text: string): Finding => ({ kind: "FIX", text });
 
+/** Said by `tendcms doctor` and by Site Health. */
+export function onVolumeFinding(): Finding {
+  return ok("The site is kept when its container is replaced: its data is on a volume.");
+}
+
 /** One check failing in a way nobody foresaw is no reason to skip the others. */
 async function attempt(
   what: string,
@@ -237,7 +242,7 @@ function placeFindings(config: Config, needsSetup: boolean): Finding[] {
   const findings: Finding[] = [];
   const fate = findDataFate(config);
   if (fate === "kept") {
-    findings.push(ok("The site is kept when its container is replaced: its data is on a volume."));
+    findings.push(onVolumeFinding());
   } else if (fate) {
     const risk: DataRiskDetails = { why: fate, path: dataDir, platform };
     findings.push(fix([dataRiskReason(risk), ...dataRiskSteps(risk, needsSetup)].join(" ")));

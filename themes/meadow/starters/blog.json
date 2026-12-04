@@ -6,6 +6,27 @@
       "width": 1600,
       "height": 1200,
       "color": "#c8b898"
+    },
+    "leaves": {
+      "file": "leaves.jpg",
+      "alt": "Green leaves in a white vase",
+      "width": 1600,
+      "height": 1200,
+      "color": "#d8d8c8"
+    },
+    "table": {
+      "file": "table.jpg",
+      "alt": "Vases, a bowl and some fruit on a table",
+      "width": 2400,
+      "height": 1350,
+      "color": "#d8d8c8"
+    },
+    "bowl": {
+      "file": "bowl.jpg",
+      "alt": "A green bowl and two vases",
+      "width": 1600,
+      "height": 1200,
+      "color": "#c8c8b8"
     }
   },
   "entries": [
@@ -15,6 +36,56 @@
       "slug": "welcome",
       "body": "This is your first post. Edit it, or move it to the Trash and write your own.\n\nEach new post appears at the top of your homepage, with the newest first.",
       "featuredImage": "{picture:coffee}"
+    },
+    {
+      "type": "post",
+      "title": "A photo for every post",
+      "slug": "a-photo-for-every-post",
+      "body": "Drag a photo into a post, paste it, or choose Image. Tend makes the sizes every screen needs, so it's quick on a phone too.\n\nThe first photo in a post is the one your homepage shows. Two or more, one after another, sit side by side.",
+      "featuredImage": "{picture:leaves}"
+    },
+    {
+      "type": "post",
+      "title": "What to write first",
+      "slug": "what-to-write-first",
+      "body": "Not sure where to start? Answer the question people ask you most. One good answer is a post.\n\nWrite it the way you'd say it. Nothing here is final: you can change a post after it's published, and every earlier version is kept.",
+      "featuredImage": "{picture:table}"
+    },
+    {
+      "type": "page",
+      "title": "About",
+      "slug": "about",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "section",
+            "attrs": {
+              "kind": "pictureText",
+              "preset": "1",
+              "tone": "none",
+              "align": "left"
+            },
+            "content": [
+              { "type": "image", "attrs": { "mediaId": "{picture:bowl}" } },
+              {
+                "type": "heading",
+                "attrs": { "level": 2 },
+                "content": [{ "type": "text", "text": "Who's writing" }]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Say who you are and what this blog is about. A photo of you, or of where you write, helps people feel they know you."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

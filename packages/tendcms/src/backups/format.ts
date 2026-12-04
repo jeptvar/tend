@@ -49,7 +49,8 @@ export function copyFileName(site: string, at: Date): string {
   return `${siteInFileName(site)}-copy-PRIVATE-${at.toISOString().slice(0, 10)}.db.gz`;
 }
 
-function siteInFileName(site: string): string {
+/** The site's name as it starts a file's name: rise-bakery. */
+export function siteInFileName(site: string): string {
   return (
     site
       .normalize("NFKD")

@@ -18,6 +18,7 @@ import { primaryButtonClass, secondaryButtonClass } from "./AuthLayout.tsx";
 import { Dialog, DialogHeading } from "./Dialog.tsx";
 import { Icon } from "./icons.tsx";
 import { Problem } from "./Problem.tsx";
+import { Thumbnail } from "./Thumbnail.tsx";
 
 const SEARCH_DELAY_MS = 250;
 
@@ -160,7 +161,14 @@ export function MediaPicker({
         )}
         {items?.length === 0 && (
           <p className="text-muted">
-            <FormattedMessage id={search ? "media.noMatches" : "picker.empty"} />
+            {search ? (
+              <>
+                <FormattedMessage id="media.noMatches" />{" "}
+                <FormattedMessage id="media.noMatches.hint" />
+              </>
+            ) : (
+              <FormattedMessage id="picker.empty" />
+            )}
           </p>
         )}
         <ul className="grid grid-cols-2 gap-x-4 gap-y-5 empty:hidden sm:grid-cols-3 md:grid-cols-4">
@@ -171,12 +179,9 @@ export function MediaPicker({
                 onClick={() => onPick(item)}
                 className="group grid w-full min-w-0 gap-1.5 rounded-xl text-left focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-brand"
               >
-                <img
-                  src={item.thumbUrl ?? undefined}
-                  alt=""
-                  loading="lazy"
-                  style={{ backgroundColor: item.dominantColor ?? undefined }}
-                  className="aspect-[4/3] w-full rounded-xl object-cover ring-brand group-hover:ring-3"
+                <Thumbnail
+                  item={item}
+                  className="aspect-[4/3] w-full rounded-xl ring-brand group-hover:ring-3"
                 />
                 <span className="truncate text-sm font-medium">{item.alt || item.name}</span>
               </button>

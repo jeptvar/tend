@@ -97,6 +97,15 @@ describe("loadConfig", () => {
     expect(loadConfig({ TEND_TRUST_PROXY: "2" }).trustProxy).toBe(2);
     expect(loadConfig({ FLY_APP_NAME: "x", TEND_TRUST_PROXY: "0" }).trustProxy).toBe(0);
   });
+
+  test("looks for updates unless TEND_UPDATE_CHECK says not to, however it's written", () => {
+    expect(loadConfig({}).updateCheck).toBe(true);
+    expect(loadConfig({ TEND_UPDATE_CHECK: "1" }).updateCheck).toBe(true);
+    expect(loadConfig({ TEND_UPDATE_CHECK: "" }).updateCheck).toBe(true);
+    for (const off of ["0", "false", "OFF", " no "]) {
+      expect(loadConfig({ TEND_UPDATE_CHECK: off }).updateCheck, off).toBe(false);
+    }
+  });
 });
 
 describe("the address a hosting platform gave the site", () => {

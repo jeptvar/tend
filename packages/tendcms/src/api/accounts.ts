@@ -1,11 +1,14 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import { clientIp, rateLimitKey } from "../auth/client-ip.ts";
+import { deviceOf, publicSessionId } from "../auth/devices.ts";
+import type { LastResort } from "../auth/last-resort.ts";
 import { hashPassword, MAX_PASSWORD_LENGTH, passwordProblem } from "../auth/passwords.ts";
 import { can } from "../auth/policy.ts";
 import { TokenBuckets } from "../auth/ratelimit.ts";
 import type { Orm } from "../db/client.ts";
+import { ABSOLUTE_MS } from "../db/repo/sessions.ts";
 import { getSetting } from "../db/repo/settings.ts";
 import {
   createResetLink,
@@ -46,6 +49,10 @@ export interface AccountRouteOptions {
   /** Whether this device has signed in to this account before. */
   isKnownDevice: (c: Context, email: string) => boolean;
   requireUser: (c: Context) => Promise<User>;
+  /** TEND_RECOVERY's code, while it hasn't been used, if TEND_RECOVERY is set. */
+  lastResort?: LastResort | undefined;
+  /** The stored ID of the session this request came with, if it came with one. */
+  currentSessionId: (c: Context) => string | undefined;
   /** Checks a signed-in person's own password, limited like signing in. Throws if wrong. */
   confirmPassword: (c: Context, user: User, password: string) => Promise<void>;
   publicUser: (user: User) => unknown;
@@ -284,14 +291,21 @@ export function registerAccountRoutes(app: Hono, options: AccountRouteOptions): 
     // Worked out either way, so an email with no account takes as long as one with.
     recoveryCodeId(secretKey, code);
     const person = await findUserByEmail(orm, account);
+    // The last resort (PLAN.md J7): TEND_RECOVERY's code, for the Owner alone, and only once.
+    const lastResort = person?.isOwner === 1 && options.lastResort?.take(code) === true;
     const found =
-      person && person.disabledAt === null
+      !lastResort && person && person.disabledAt === null
         ? findRecoveryCode(orm, secretKey, { userId: person.id, code, now: now() })
         : undefined;
-    if (!person || !found) throw recoverFailed();
+    if (!person || (!found && !lastResort)) throw recoverFailed();
+    if (lastResort) {
+      console.warn(
+        "TEND_RECOVERY's code was used to get into the Owner's account. Remove TEND_RECOVERY now.",
+      );
+    }
     const { token } = orm.transaction(
       (tx) => {
-        if (!useToken(tx, found.id, now())) throw recoverFailed();
+        if (found && !useToken(tx, found.id, now())) throw recoverFailed();
         return createResetLink(tx, {
           userId: person.id,
           createdBy: person.id,
@@ -330,6 +344,62 @@ export function registerAccountRoutes(app: Hono, options: AccountRouteOptions): 
       replaceRecoveryKit(tx, secretKey, { userId: user.id, now: now() }),
     );
     return c.json({ codes }, 201);
+  });
+
+  // Where someone is signed in (PLAN.md §12), and a way to sign out of one device. Signing out
+  // takes nothing away from the person, so it needs no password: it's for a borrowed computer.
+
+  app.get("/sessions", async (c) => {
+    const user = await options.requireUser(c);
+    const current = options.currentSessionId(c);
+    const at = now();
+    const rows = orm
+      .select({
+        id: sessions.id,
+        createdAt: sessions.createdAt,
+        lastUsedAt: sessions.lastUsedAt,
+        userAgent: sessions.userAgent,
+      })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.userId, user.id),
+          gt(sessions.expiresAt, at),
+          gt(sessions.createdAt, at - ABSOLUTE_MS),
+        ),
+      )
+      .orderBy(desc(sessions.lastUsedAt), desc(sessions.createdAt))
+      .all();
+    // This one first, since it's the one they're looking at.
+    rows.sort((a, b) => Number(b.id === current) - Number(a.id === current));
+    return c.json({
+      sessions: rows.map((row) => ({
+        id: publicSessionId(secretKey, row.id),
+        ...deviceOf(row.userAgent),
+        signedInAt: row.createdAt,
+        lastUsedAt: row.lastUsedAt,
+        current: row.id === current,
+      })),
+    });
+  });
+
+  app.delete("/sessions/:sid", async (c) => {
+    const user = await options.requireUser(c);
+    const wanted = c.req.param("sid");
+    // Only their own: someone else's session isn't found, whatever ID is sent.
+    const found = orm
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, user.id))
+      .all()
+      .find((row) => publicSessionId(secretKey, row.id) === wanted);
+    if (!found) {
+      throw new ApiError(404, "not_found", "That device is signed out already.", {
+        fix: "Reload this page to see where you're signed in now.",
+      });
+    }
+    orm.delete(sessions).where(eq(sessions.id, found.id)).run();
+    return c.body(null, 204);
   });
 
   // Someone's own account (PLAN.md §6, Account). What could let someone else in needs the
