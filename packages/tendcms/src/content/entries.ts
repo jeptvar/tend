@@ -76,7 +76,7 @@ export interface EntryPatch {
 export type SaveResult = { saved: Entry } | { conflict: Entry };
 
 /** The stored data, with anything a row from an older version lacks filled in. */
-function entryData(entry: Pick<Entry, "data">): EntryData {
+export function entryData(entry: Pick<Entry, "data">): EntryData {
   const stored = entry.data as Partial<EntryData>;
   const blank = newEntryData();
   return {
@@ -1755,6 +1755,103 @@ export async function listMenuPages(
     .where(and(isLive, eq(entries.type, "page"), eq(entries.isHome, 0)))
     .orderBy(revisions.title)
     .all();
+}
+
+/** A post or page from another site's content, as it was there (portable/import.ts). */
+export interface ImportedEntry {
+  id: string;
+  type: EntryType;
+  status: "draft" | "scheduled" | "published";
+  isHome: boolean;
+  isExample: boolean;
+  /** The version being worked on. */
+  working: { title: string; slug: string; data: EntryData };
+  /** What visitors see, rendered already, when it goes on the site. */
+  live: {
+    title: string;
+    slug: string;
+    data: EntryData;
+    html: string;
+    text: string;
+    publishedAt: number;
+  } | null;
+  firstPublishedAt: number | null;
+  publishAt: number | null;
+  scheduledBy: string | null;
+  reviewRequestedAt: number | null;
+  authorId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/**
+ * Adds a post or page brought in from another site's content (PLAN.md §13, v0.3), with its
+ * own ID and times, on the site if it was there and the import found its address free. The
+ * version visitors see is its only one in History. Part of the import's transaction.
+ */
+export function insertImportedEntry(db: Db, entry: ImportedEntry): void {
+  const { working, live } = entry;
+  const changed =
+    live !== null &&
+    (live.title !== working.title ||
+      live.slug !== working.slug ||
+      JSON.stringify(live.data) !== JSON.stringify(working.data));
+  db.insert(entries)
+    .values({
+      id: entry.id,
+      type: entry.type,
+      status: live ? "published" : entry.status === "scheduled" ? "scheduled" : "draft",
+      title: working.title,
+      slug: working.slug,
+      liveSlug: live?.slug ?? null,
+      isHome: live && entry.isHome ? 1 : 0,
+      isExample: entry.isExample ? 1 : 0,
+      data: working.data,
+      dirty: changed ? 1 : 0,
+      publishAt: live ? null : entry.publishAt,
+      scheduledBy: live ? null : entry.scheduledBy,
+      firstPublishedAt: entry.firstPublishedAt,
+      reviewRequestedAt: entry.reviewRequestedAt,
+      authorId: entry.authorId,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+    })
+    .run();
+  if (live) {
+    const revisionId = uuidv7(live.publishedAt);
+    db.insert(revisions)
+      .values({
+        id: revisionId,
+        entryId: entry.id,
+        kind: "publish",
+        title: live.title,
+        slug: live.slug,
+        data: live.data,
+        html: live.html,
+        text: live.text,
+        authorId: entry.authorId,
+        createdAt: live.publishedAt,
+      })
+      .run();
+    db.update(entries).set({ publishedRevId: revisionId }).where(eq(entries.id, entry.id)).run();
+    syncEntryRefs(db, entry.id, "live", live.data);
+  }
+  syncEntryRefs(db, entry.id, "working", working.data);
+}
+
+/**
+ * Takes a post or page an import added back out, for Undo, unless it's been changed since.
+ * False if it stays. Like deleting it forever, what linked to it shows as plain text.
+ */
+export function deleteImportedEntry(db: Db, id: string): boolean {
+  const entry = fetchEntry(db, id);
+  if (!entry) return true;
+  if (entry.rev !== 1) return false;
+  db.delete(refs)
+    .where(and(eq(refs.kind, "entry"), eq(refs.refId, id)))
+    .run();
+  db.delete(entries).where(eq(entries.id, id)).run();
+  return true;
 }
 
 export interface StarterEntry {

@@ -39,6 +39,8 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Setup code**, **setup password** | What setup asks for | Token, key |
 | **Backup** | Everything, in one file you keep | Export, snapshot |
 | **Copy** | The data, kept on the server | Snapshot |
+| **Your content** | Posts, pages, photos and settings in one file other programs can read, with no accounts in it | Export, data dump |
+| **Bring in** | Adding what's in that file to a site | Import |
 | **Data folder** | Where the site's data is | Volume, storage, root |
 | **Where Tend runs** | The computer or host | Instance, environment |
 | **Site Health** | How the site and its server are doing, and what to fix | Diagnostics, status, system info |

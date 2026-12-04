@@ -4,7 +4,7 @@
 
 ## What happened
 
-A backup is sent in parts, in order, and one didn't arrive as it was sent.
+A backup, or a file of your content, is sent in parts, in order, and one didn't arrive as it was sent.
 
 ## What to do
 

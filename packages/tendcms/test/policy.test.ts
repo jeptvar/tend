@@ -29,6 +29,8 @@ const ALL_ACTIONS: Action[] = [
   "ownership:transfer",
   "backup:download",
   "backup:restore",
+  "content:export",
+  "content:import",
 ];
 const ADMIN_ONLY: Action[] = [
   "entry:delete",
@@ -36,6 +38,8 @@ const ADMIN_ONLY: Action[] = [
   "design:manage",
   "settings:manage",
   "people:manage",
+  "content:export",
+  "content:import",
 ];
 const OWNER_ONLY: Action[] = ["backup:download", "backup:restore", "ownership:transfer"];
 /** Asking for a review is for someone who can't publish. */
@@ -200,6 +204,12 @@ const WHO: Record<string, Who> = {
   "POST /backups": "admins",
   "GET /backups/download": "owner",
   "GET /backups/:bid/download": "owner",
+  "GET /exports/download": "admins",
+  "POST /imports/part": "admins",
+  "DELETE /imports/upload": "admins",
+  "POST /imports": "admins",
+  "GET /imports/:id": "admins",
+  "POST /imports/:id/undo": "admins",
   "GET /health": "admins",
   "GET /people": "admins",
   "POST /people/invites": "admins",
@@ -352,7 +362,9 @@ describe("every admin route", () => {
         (await owner.post(`${ownersPost}/publish`, {}, { "If-Match": String(rev) })).status,
       ).toBe(200);
 
-      const isUpload = policy.method === "POST" && /^\/media(\/:mid\/replace)?$/.test(policy.path);
+      const isUpload =
+        policy.method === "POST" &&
+        /^\/(?:media(?:\/:mid\/replace)?|imports\/part)$/.test(policy.path);
       async function request(client: ReturnType<typeof browser>, row: typeof rows.owners) {
         const path = policy.path
           .replace(":id", row.entryId)

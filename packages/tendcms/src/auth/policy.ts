@@ -25,7 +25,9 @@ export type Action =
   | "people:manage"
   | "ownership:transfer"
   | "backup:download"
-  | "backup:restore";
+  | "backup:restore"
+  | "content:export"
+  | "content:import";
 
 export interface Subject {
   /** Who made it: the author of a post, or whoever uploaded a file. */
@@ -54,13 +56,19 @@ const EDITOR_ACTIONS = new Set<Action>([
   "menu:manage",
 ]);
 
-/** Only for whoever runs the site: things that can't be undone, and how the whole site works. */
+/**
+ * Only for whoever runs the site: things that can't be undone, and how the whole site works.
+ * The site's content as a file is too, since it has everyone's names and emails, and bringing
+ * one in can add to every part of the site at once.
+ */
 const ADMIN_ONLY_ACTIONS = new Set<Action>([
   "entry:delete",
   "media:delete",
   "design:manage",
   "settings:manage",
   "people:manage",
+  "content:export",
+  "content:import",
 ]);
 
 /**

@@ -75,6 +75,26 @@ For when `tendcms restore` isn't an option: you're going back to the version of 
    On Windows, 7-Zip unpacks it.
 4. Start the version of Tend the copy is from: its name says which, after `from`.
 
+## Your content, as a file
+
+**Settings**, then **Backups**, then **Download your content**. Any Admin can. It's one zip file with your posts and pages, photos and files, tags, menus, redirects and settings, in files other programs can read: each post and page is a JSON file of its own, and each photo or file is as it was added. It has everyone's names and email addresses in it, but no passwords, and nothing anyone could sign in with. Who can see your site, its address and its visitor stats service stay out, because they belong to where the site runs.
+
+It isn't a backup: a site can't start from it, and nobody's account is in it. It asks for your password first, as a backup does, when you haven't typed it on this device for 10 minutes, since it has everyone's emails and your drafts. From the command line: `tendcms export --zip`, which can run beside the site.
+
+### Bring in content
+
+Under **Bring in content**, choose a file Download your content made, from this site or another, then **Look at what's in it**. Every part of it is checked first, each photo as an upload is, and Tend says what bringing it in would add. Nothing changes until **Bring it in**.
+
+- **It only adds.** A post, page, photo or file this site has already stays as it is, because it's the same one, from a file made from this site or from a copy of it. Bringing in the same file twice adds nothing the second time, and a file of this site's own brings back only what was deleted since.
+- What was on the other site goes on this one, at the same address. If something here has that address already, or it was the other site's homepage and this site has its own, it comes in as a draft.
+- A tag with the same address as one here is that tag.
+- Settings come in only where this site has never changed them: business details, Search & social, Design, the site menu and Add code to every page.
+- People don't come in. A post is still by whoever wrote it if they have an account here with the same email. Otherwise it has no author.
+
+**Undo**, on the message that follows, takes back out what came in, except anything that's been changed since. What came in can also go to the Trash, like anything else.
+
+From the command line, with Tend stopped: `npx tendcms import rise-bakery-content-2027-11-21.zip`. With `--dry-run` it says what would come in and changes nothing, and that can run while Tend does.
+
 ## How to know a backup is good
 
 Restore it somewhere else, once. On your computer: `npm create tend@latest try-it`, choose **Start from a backup**, and look around. Then delete the folder.

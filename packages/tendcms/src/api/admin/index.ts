@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import { type BackupRouteOptions, registerBackupRoutes } from "./backups.ts";
+import { type ContentRouteOptions, registerContentRoutes } from "./content.ts";
 import { type DomainRouteOptions, registerDomainRoutes } from "./domain.ts";
 import { registerEntryRoutes } from "./entries.ts";
 import { type HealthRouteOptions, registerHealthRoutes } from "./health.ts";
@@ -15,6 +16,7 @@ export type { AdminOptions, RoutePolicy } from "./routing.ts";
 export function createAdminRoutes(
   options: SiteRouteOptions &
     BackupRouteOptions &
+    ContentRouteOptions &
     HealthRouteOptions &
     OverviewRouteOptions &
     DomainRouteOptions,
@@ -28,6 +30,7 @@ export function createAdminRoutes(
   registerMediaRoutes(routing, options);
   registerSiteRoutes(routing, options);
   registerBackupRoutes(routing, options);
+  registerContentRoutes(routing, options);
   registerPeopleRoutes(routing, options);
   registerHealthRoutes(routing, options);
   registerDomainRoutes(routing, options);

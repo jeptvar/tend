@@ -16,6 +16,8 @@ const ASKS_AGAIN = [
   "DELETE /people/:pid",
   "GET /backups/download",
   "GET /backups/:bid/download",
+  "GET /exports/download",
+  "POST /imports",
 ];
 
 test("only these ask for the password again", () => {

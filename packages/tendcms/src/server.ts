@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { type Context, Hono, type Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { IMPORT_PART_PATH } from "./api/admin/content.ts";
 import { createAdminRoutes } from "./api/admin/index.ts";
 import { notSignedIn } from "./api/admin/routing.ts";
 import { type AuthOptions, createAuthRoutes } from "./api/auth.ts";
@@ -85,9 +86,12 @@ function isUpload(method: string, path: string): boolean {
   return method === "POST" && UPLOAD_ROUTE.test(path);
 }
 
-/** A part of a backup being restored, which is a file as it is too. */
+/** A part of a backup being restored, or of content being brought in: a file as it is too. */
 function isBackupPart(method: string, path: string): boolean {
-  return method === "POST" && (path === BACKUP_PART_PATH || path === OWNER_PART_PATH);
+  return (
+    method === "POST" &&
+    (path === BACKUP_PART_PATH || path === OWNER_PART_PATH || path === IMPORT_PART_PATH)
+  );
 }
 
 function needsLength(): ApiError {
@@ -328,7 +332,11 @@ export function createApp(options: AppOptions): Hono {
   });
 
   app.use("/api/admin/*", (c, next) =>
-    isUpload(c.req.method, c.req.path) ? uploadLimit(c, next) : adminLimit(c, next),
+    isUpload(c.req.method, c.req.path)
+      ? uploadLimit(c, next)
+      : isBackupPart(c.req.method, c.req.path)
+        ? backupPartLimit(c, next)
+        : adminLimit(c, next),
   );
 
   const store = new MediaStore(options.uploadsDir, options.backupsDir);

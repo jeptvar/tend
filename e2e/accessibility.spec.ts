@@ -572,6 +572,26 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "History, what's different");
     });
 
+    test("bringing in content has no accessibility violations", async ({ page, signedIn }) => {
+      const post = await createEntry(page, signedIn, { title: "Brought back", publish: true });
+      const zip = await page.request.get(`${signedIn.base}/api/admin/exports/download`);
+      expect(zip.status()).toBe(200);
+      const path = join(signedIn.folder, "content.zip");
+      writeFileSync(path, await zip.body());
+      const entry = `${signedIn.base}/api/admin/entries/${post.id}`;
+      await page.request.post(`${entry}/trash`, { data: {} });
+      expect((await page.request.delete(entry, { data: {} })).status()).toBe(204);
+
+      await page.goto(`${signedIn.base}/admin/settings/backups`);
+      await expect(page.getByRole("heading", { name: "Bring in content" })).toBeVisible();
+      await expectNoViolations(page, "settings: your content");
+      await page.getByLabel("Content file").setInputFiles(path);
+      await page.getByRole("button", { name: "Look at what's in it…" }).click();
+      const dialog = page.getByRole("dialog", { name: /^Bring in what's in content\.zip/ });
+      await expect(dialog.getByText("Adds 1 post.")).toBeVisible();
+      await expectNoViolations(page, "what's in a file of content");
+    });
+
     test("the Trash and toasts have no accessibility violations", async ({ page, signedIn }) => {
       const post = await createEntry(page, signedIn, { title: "Binned", publish: true });
       await page.goto(`${signedIn.base}/admin/posts/${post.id}`);

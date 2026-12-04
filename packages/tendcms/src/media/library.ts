@@ -70,6 +70,11 @@ function shortName(name: string): string {
     .trimEnd()}${suffix}`;
 }
 
+/** A file's name as it's kept, from whatever it was called: what uploads' names become. */
+export function keptName(name: string): string {
+  return shortName(visibleName(name));
+}
+
 type Upload = ReturnType<typeof checkUpload>;
 type StoredVersion = Pick<
   Media,

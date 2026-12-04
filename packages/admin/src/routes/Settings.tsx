@@ -53,6 +53,7 @@ import {
   type Visibility,
   type VisitorStats,
 } from "../lib/site.ts";
+import { ContentSection } from "./settings/Content.tsx";
 import { SiteHealthSection } from "./settings/SiteHealth.tsx";
 
 const SECTIONS = [
@@ -1081,7 +1082,7 @@ const VERY_LOW_DISK = 0.9;
 
 /**
  * Settings → Backups (PLAN.md §13): the whole site as one private download, the copies Tend
- * keeps on this server, and how much space is left on it.
+ * keeps on this server, how much space is left on it, and the site's content as a file.
  */
 function BackupsSection({ me }: { me: Me }) {
   const intl = useIntl();
@@ -1260,6 +1261,7 @@ function BackupsSection({ me }: { me: Me }) {
 
       {me.user.isOwner && <RestoreFile onChoose={(file) => setRestoring({ file })} />}
       {restoring && <RestoreDialog source={restoring} onClose={() => setRestoring(null)} />}
+      <ContentSection />
     </div>
   );
 }

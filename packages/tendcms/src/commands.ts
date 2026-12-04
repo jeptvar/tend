@@ -49,7 +49,12 @@ import { pictureError } from "./media/process.ts";
 import { clearSizesIfLow, MediaStore } from "./media/store.ts";
 import { openInBrowser } from "./open-browser.ts";
 import { adminDir, appVersion, defaultThemeDir, migrationsDir } from "./paths.ts";
+import { writeContent } from "./portable/export.ts";
+import { contentFileNameFor } from "./portable/format.ts";
+import { bringIn, type ImportPlan, planImport } from "./portable/import.ts";
+import { readContentZip } from "./portable/read.ts";
 import { createApp } from "./server.ts";
+import { createThemes } from "./site/themes.ts";
 import { copyTheme } from "./theme-copy.ts";
 import { isRelease, lookForUpdates, lookIsDue, updateFor } from "./updates.ts";
 import { dataRiskWarning, findDataFate, findDataRisk } from "./volume.ts";
@@ -229,6 +234,149 @@ export async function restore(file: string | undefined): Promise<void> {
   } finally {
     rmSync(folder, { recursive: true, force: true });
     lock.release();
+  }
+}
+
+/** Saves the site's content to a zip other programs can read, beside a running Tend or not. */
+export async function exportContent(file: string | undefined): Promise<void> {
+  const config = loadConfig();
+  const db = openExistingDatabase(config);
+  try {
+    const site = (await getSetting(createOrm(db), "site"))?.name ?? "Tend";
+    const now = new Date();
+    const target = resolve(file ?? contentFileNameFor(site, now));
+    // Only a finished file gets the real name, so one cut short can't pass for one.
+    const partial = `${target}.partial`;
+    try {
+      const manifest = await writeContent(
+        { db, uploadsDir: config.uploadsDir, appVersion },
+        createWriteStream(partial),
+        now,
+      );
+      fsyncFile(partial);
+      renameSync(partial, target);
+      const count = (prefix: string) =>
+        manifest.files.filter((each) => each.path.startsWith(prefix)).length;
+      console.log(
+        `Saved the content of ${site}, ${counted(count("content/post/"), "post")}, ${counted(count("content/page/"), "page")} and ${counted(count("media/"), "photo or file", "photos and files")}, to ${target}`,
+      );
+      console.log(
+        "It has everyone's names and email addresses in it, but nothing to sign in with.",
+      );
+    } catch (error) {
+      rmSync(partial, { force: true });
+      throw error;
+    }
+  } finally {
+    db.close();
+  }
+}
+
+function counted(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** What bringing a content zip in does, or would do, in sentences. */
+function planLines(plan: ImportPlan): string[] {
+  const { added, kept } = plan;
+  const adds = [
+    [added.posts, "post"],
+    [added.pages, "page"],
+    [added.media, "photo or file", "photos and files"],
+    [added.tags, "tag"],
+    [added.redirects, "redirect"],
+  ]
+    .filter(([count]) => (count as number) > 0)
+    .map(([count, one, many]) =>
+      counted(count as number, one as string, many as string | undefined),
+    );
+  const lines = [`From ${plan.file.site}, saved on ${plan.file.createdAt.slice(0, 10)}:`];
+  if (adds.length > 0) {
+    lines.push(
+      `  Adds ${adds.length > 1 ? `${adds.slice(0, -1).join(", ")} and ${adds.at(-1)}` : adds[0]}.`,
+    );
+  }
+  const here = kept.posts + kept.pages + kept.media;
+  if (here > 0) {
+    lines.push(
+      `  ${counted(here, "thing in it is", "things in it are")} here already, and stay as they are.`,
+    );
+  }
+  for (const draft of plan.asDrafts) {
+    const why =
+      draft.why === "home"
+        ? "this site has its own homepage"
+        : `something here has its address, ${draft.path}`;
+    lines.push(`  "${draft.title || "Untitled"}" comes in as a draft, because ${why}.`);
+  }
+  if (plan.settings.length > 0) {
+    lines.push(
+      `  From the file, because they haven't been changed here: ${plan.settings.join(", ")}.`,
+    );
+  }
+  if (plan.noAuthor > 0) {
+    lines.push(
+      `  ${counted(plan.noAuthor, "post or page has", "posts and pages have")} no author here, because whoever wrote them isn't on this site.`,
+    );
+  }
+  if (adds.length === 0 && plan.settings.length === 0) {
+    lines.push("  Everything in it is here already, so there's nothing to bring in.");
+  }
+  return lines;
+}
+
+/**
+ * Brings in a content zip another Tend saved, once every part of it has been checked: only
+ * what this site doesn't have. With `dryRun`, it says what would come in and changes nothing,
+ * and can run beside Tend. Otherwise Tend has to be closed, as it is for a restore.
+ */
+export async function importContent(
+  file: string | undefined,
+  options: { dryRun: boolean },
+): Promise<void> {
+  if (!file) {
+    throw new ConfigError(
+      "Say which file to bring in, for example: tendcms import rise-bakery-content-2027-11-21.zip",
+    );
+  }
+  const zipPath = resolve(file);
+  if (!existsSync(zipPath)) throw new ConfigError(`There's no file at ${zipPath}.`);
+  const config = loadConfig();
+  const lock = options.dryRun ? undefined : takeDataFolder(config);
+  const folder = join(config.backupsDir, `${SNAPSHOT_TMP_PREFIX}import-${Date.now()}`);
+  let db: SqliteDatabase | undefined;
+  try {
+    db = openExistingDatabase(config);
+    const orm = createOrm(db);
+    const content = await readContentZip(zipPath, folder);
+    const themes = createThemes({
+      bundledDir: defaultThemeDir,
+      folders: config.themeFolders,
+      cache: false,
+      timezone: () => "UTC",
+      locale: () => "en",
+      version: appVersion,
+    });
+    const context = { themes, userId: null, now: Date.now() };
+    if (options.dryRun) {
+      for (const line of planLines(planImport(orm, content, context))) console.log(line);
+      console.log(
+        "Nothing was changed. To bring it in, close Tend and run this again without --dry-run.",
+      );
+      return;
+    }
+    const { plan } = await bringIn(
+      orm,
+      new MediaStore(config.uploadsDir, config.backupsDir),
+      content,
+      context,
+    );
+    for (const line of planLines(plan)) console.log(line);
+    console.log("Brought it in. Start Tend to see it.");
+  } finally {
+    db?.close();
+    rmSync(folder, { recursive: true, force: true });
+    lock?.release();
   }
 }
 
