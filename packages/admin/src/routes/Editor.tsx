@@ -2306,6 +2306,7 @@ function EditorScreen({
       {historyOpen && (
         <HistoryDialog
           entryId={entry.id}
+          now={draftNow()}
           busy={busy}
           problem={problemText}
           onRestore={(revisionId) =>

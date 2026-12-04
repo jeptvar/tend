@@ -540,6 +540,38 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "History", { skipFrame: true });
     });
 
+    test("what's different in a version has no accessibility violations", async ({
+      page,
+      signedIn,
+    }) => {
+      const post = await createEntry(page, signedIn, {
+        title: "A post",
+        body: "Fresh bread every day.",
+        publish: true,
+      });
+      const changed = await page.request.patch(`${signedIn.base}/api/admin/entries/${post.id}`, {
+        headers: { "If-Match": String(post.rev) },
+        data: {
+          title: "A changed post",
+          doc: {
+            type: "doc",
+            content: [
+              { type: "paragraph", content: [{ type: "text", text: "Fresh rolls every day." }] },
+              { type: "paragraph", content: [{ type: "text", text: "Closed on Mondays." }] },
+            ],
+          },
+        },
+      });
+      expect(changed.status()).toBe(200);
+      await page.goto(`${signedIn.base}/admin/posts/${post.id}`);
+      await openHistory(page);
+      const history = page.getByRole("dialog", { name: "History" });
+      await history.getByRole("button", { name: /Published/ }).click();
+      await history.getByRole("button", { name: "What's different" }).click();
+      await expect(history.locator("del").first()).toBeVisible();
+      await expectNoViolations(page, "History, what's different");
+    });
+
     test("the Trash and toasts have no accessibility violations", async ({ page, signedIn }) => {
       const post = await createEntry(page, signedIn, { title: "Binned", publish: true });
       await page.goto(`${signedIn.base}/admin/posts/${post.id}`);

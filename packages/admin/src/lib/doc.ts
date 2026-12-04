@@ -216,6 +216,36 @@ function blocksText(nodes: DocNode[]): string[] {
   );
 }
 
+/** One line of a document, for comparing two: some words, or a picture. */
+export interface DocLine {
+  /** Two lines are the same when this is. A picture is by which one it is, and its caption. */
+  key: string;
+  /** The words, or a picture's caption. */
+  text: string;
+  picture: boolean;
+}
+
+/** Each paragraph, heading, list item, cell, button and picture, in order, and none that's empty. */
+export function docLines(doc: Doc): DocLine[] {
+  const lines: DocLine[] = [];
+  const visit = (nodes: DocNode[]) => {
+    for (const node of nodes) {
+      if (CONTAINERS.has(node.type)) {
+        visit(node.content ?? []);
+      } else if (node.type === "image") {
+        const caption = String(node.attrs?.caption ?? "");
+        const key = `picture ${String(node.attrs?.mediaId ?? node.attrs?.uploadId ?? "")} ${caption}`;
+        lines.push({ key, text: caption, picture: true });
+      } else {
+        const text = nodeText(node);
+        if (text.trim() !== "") lines.push({ key: `words ${text}`, text, picture: false });
+      }
+    }
+  };
+  visit(doc.content);
+  return lines;
+}
+
 /** The kinds of section whose Subheadings each start a part: a card, a figure or a question. */
 const WITH_PARTS = new Set(["columns", "numbers", "questions"]);
 /** Longer than this and a line is a sentence, not a label. */

@@ -568,6 +568,57 @@ test.describe("reviewing and restoring", () => {
   });
 });
 
+test.describe("comparing versions", () => {
+  test("History says what Restore would bring back and take out, word by word", async ({
+    page,
+    signedIn,
+  }) => {
+    const post = await createEntry(page, signedIn, {
+      title: "Our bread",
+      body: "We bake every day.",
+      publish: true,
+    });
+    await patch(page, signedIn, post.id, post.rev, {
+      title: "Our rolls",
+      doc: doc(paragraph("We bake every morning."), paragraph("Closed on Mondays")),
+    });
+    await openPost(page, signedIn, post.id);
+    await openHistory(page);
+    const history = page.getByRole("dialog", { name: "History" });
+    await history.getByRole("button", { name: /On your site/ }).click();
+    await history.getByRole("button", { name: "What's different" }).click();
+    const different = history.getByRole("region", {
+      name: "What's different from what's in the editor now",
+    });
+    // From what's in the editor now to the version: what Restore would do.
+    await expect(different.locator("ins", { hasText: "bread" })).toBeVisible();
+    await expect(different.locator("del", { hasText: "rolls" })).toBeVisible();
+    await expect(different.locator("ins", { hasText: "day." })).toBeVisible();
+    await expect(different.locator("del", { hasText: "morning." })).toBeVisible();
+    await expect(different.locator("del", { hasText: "Closed on Mondays" })).toBeVisible();
+    // In words as well as by colour and line.
+    await expect(different.locator("del").first()).toContainText("taken out:");
+    await expect(different.locator("ins").first()).toContainText("brought back:");
+
+    await history.getByRole("button", { name: "How it looks" }).click();
+    await expect(page.frameLocator("iframe").getByRole("heading", { level: 1 })).toHaveText(
+      "Our bread",
+    );
+  });
+
+  test("History says when a version is what's in the editor now", async ({ page, signedIn }) => {
+    const post = await createEntry(page, signedIn, { title: "T", body: "Words", publish: true });
+    await openPost(page, signedIn, post.id);
+    await openHistory(page);
+    const history = page.getByRole("dialog", { name: "History" });
+    await history.getByRole("button", { name: /On your site/ }).click();
+    await history.getByRole("button", { name: "What's different" }).click();
+    await expect(
+      history.getByText("This version is the same as what's in the editor now."),
+    ).toBeVisible();
+  });
+});
+
 test.describe("the editor itself", () => {
   test("opening something unchanged never flashes Saving", async ({ page, signedIn }) => {
     const created = await (

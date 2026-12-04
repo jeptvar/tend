@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import {
   iconButtonClass,
@@ -8,23 +8,33 @@ import {
 } from "../components/AuthLayout.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { Icon } from "../components/icons.tsx";
+import { Tabs } from "../components/Tabs.tsx";
 import { api, errorText } from "../lib/api.ts";
+import { differences, versionDraft } from "../lib/compare.ts";
+import type { EditorDraft } from "../lib/held-drafts.ts";
 import type { RevisionDetail, RevisionSummary } from "../lib/queries.ts";
+import { CompareView } from "./CompareView.tsx";
 import { DeviceChoice, PreviewFrame } from "./PreviewDialog.tsx";
 
 function isNarrow(): boolean {
   return !window.matchMedia("(min-width: 768px)").matches;
 }
 
-/** Every version kept, with a look at any of them and a way to bring it back (PLAN.md J6). */
+/**
+ * Every version kept, with a look at any of them, what's different in it from now, and a way
+ * to bring it back (PLAN.md J6).
+ */
 export function HistoryDialog({
   entryId,
+  now,
   busy,
   problem,
   onRestore,
   onClose,
 }: {
   entryId: string;
+  /** What's in the editor as History opens, which a version is compared with. */
+  now: EditorDraft;
   busy: boolean;
   problem: string | null;
   onRestore: (revisionId: string) => void;
@@ -34,6 +44,9 @@ export function HistoryDialog({
   const headingId = useId();
   const [selected, setSelected] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [view, setView] = useState<"look" | "differences">("look");
+  // Nothing in the editor can change while History is open over it.
+  const [editorNow] = useState(now);
   const offlineText = intl.formatMessage({ id: "offline.body" });
   const restoreRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -89,6 +102,17 @@ export function HistoryDialog({
   });
 
   const when = (time: number) => intl.formatDate(time, { dateStyle: "medium", timeStyle: "short" });
+
+  const different = useMemo(() => {
+    if (view !== "differences" || !detail.data) return null;
+    const automatic = intl.formatMessage({ id: "history.compare.automatic" });
+    return differences(editorNow, versionDraft(detail.data), {
+      title: intl.formatMessage({ id: "history.compare.noTitle" }),
+      summary: automatic,
+      seoTitle: automatic,
+      seoDescription: automatic,
+    });
+  }, [view, detail.data, editorNow, intl]);
 
   return (
     <Dialog labelledBy={headingId} onClose={onClose} size="full">
@@ -206,23 +230,43 @@ export function HistoryDialog({
                 >
                   <FormattedMessage id={busy ? "editor.reverting" : "history.restore"} />
                 </button>
-                <DeviceChoice device={device} onChange={setDevice} />
+                <fieldset>
+                  <legend className="sr-only">
+                    <FormattedMessage id="history.view" />
+                  </legend>
+                  <Tabs>
+                    {(["look", "differences"] as const).map((option) => (
+                      <Tabs.Tab
+                        key={option}
+                        chosen={view === option}
+                        onChoose={() => setView(option)}
+                      >
+                        <FormattedMessage id={`history.view.${option}`} />
+                      </Tabs.Tab>
+                    ))}
+                  </Tabs>
+                </fieldset>
+                {view === "look" && <DeviceChoice device={device} onChange={setDevice} />}
               </div>
               <p className="text-sm text-muted">
                 <FormattedMessage id="history.restoreHint" />
               </p>
-              <div className="flex min-h-64 flex-1 justify-center">
-                {detail.data && (
-                  <PreviewFrame
-                    html={detail.data.previewHtml}
-                    title={intl.formatMessage(
-                      { id: "history.frame" },
-                      { when: when(detail.data.createdAt) },
-                    )}
-                    device={device}
-                  />
-                )}
-              </div>
+              {view === "look" ? (
+                <div className="flex min-h-64 flex-1 justify-center">
+                  {detail.data && (
+                    <PreviewFrame
+                      html={detail.data.previewHtml}
+                      title={intl.formatMessage(
+                        { id: "history.frame" },
+                        { when: when(detail.data.createdAt) },
+                      )}
+                      device={device}
+                    />
+                  )}
+                </div>
+              ) : (
+                different && <CompareView differences={different} />
+              )}
             </div>
           )}
         </div>

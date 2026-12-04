@@ -117,7 +117,16 @@ export interface RevisionDetail {
   id: string;
   kind: RevisionKind;
   title: string;
+  slug: string;
   createdAt: number;
+  /** Everything else it holds, as the server stores it: what Restore brings back. */
+  data: {
+    doc: Doc;
+    summary: string | null;
+    featuredImage: { mediaId: string } | null;
+    seo: { title: string | null; description: string | null; noindex: boolean };
+    tagIds: string[];
+  };
   previewHtml: string;
 }
 

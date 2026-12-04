@@ -112,7 +112,7 @@ Until then it's in the **For review** part of Posts, and you can carry on changi
 
 - **Undo** and **Redo** are in the toolbar.
 - After most changes, a message offers **Undo** for a few seconds. It waits while the pointer is on it.
-- **History** has earlier versions. It's beside Preview, or on a phone in the settings. Choose one, look at it, and **Restore this version**. It comes back as a change, and nothing on your site moves until you publish it.
+- **History** has earlier versions. It's beside Preview, or on a phone in the settings. Choose one, look at it, and **Restore this version**. It comes back as a change, and nothing on your site moves until you publish it. **What's different** shows what Restore would change, compared with what's in the editor: what it brings back is underlined, and what it takes out is struck through, from the title and summary to each line of the text. The address stays as it is.
 - **Move to Trash** takes something off your site. It stays in the Trash for 30 days, and comes back as a draft.
 
 ## If the connection goes
