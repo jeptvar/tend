@@ -5,6 +5,7 @@ When there's an update, Overview says so to Admins, and so does **Settings**, th
 | | How |
 |---|---|
 | **Railway** | The service's menu (**⋯**), then **Redeploy** |
+| **Render** | The service's **Manual Deploy**, then **Deploy latest reference** |
 | **Docker** | `docker compose pull`, then `docker compose up -d` |
 | **npm** | Stop Tend, then `npm install tendcms@0.2.0` in your site's folder, with the version you want, then `npm start` |
 
@@ -21,7 +22,7 @@ Your pages, photos, settings and themes stay as they are.
 
 ## Go back
 
-If an update stopped, it changed nothing, and Tend said so. Start the version you had: with Railway, **Redeploy** the deployment before. With Docker, set the version in `compose.yml`, such as `ghcr.io/tendcms/tend:0.1.3`. With npm, `npm install tendcms@0.1.3`.
+If an update stopped, it changed nothing, and Tend said so. Start the version you had: with Railway, **Redeploy** the deployment before. With Render, put it in the service's **Settings**, under **Image**, such as `ghcr.io/tendcms/tend:0.1.3`: its **Rollback** would get the newest version again. With Docker, set the version in `compose.yml`, the same way. With npm, `npm install tendcms@0.1.3`.
 
 If the update finished, it may have changed the database, and then an older Tend won't open it, and says so. So:
 
@@ -36,7 +37,7 @@ Nothing is required. Downloading a backup first is a good habit.
 
 Before 1.0, `0.2.0` after `0.1.3` can need something from you, and the changelog says what. `0.1.4` after `0.1.3` never does. The current 0.x and the one before get security fixes.
 
-Redeploying, or `docker compose pull`, gets the newest version with the same first number, such as the newest `0.x`. A new first number is in the changelog, with what it needs, and isn't offered as an update.
+Redeploying, Render's **Deploy latest reference**, or `docker compose pull`, gets the newest version with the same first number, such as the newest `0.x`. A new first number is in the changelog, with what it needs, and isn't offered as an update.
 
 ## How Tend hears of updates
 

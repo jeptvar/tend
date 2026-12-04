@@ -6,9 +6,17 @@ import messages from "../src/messages/en.json" with { type: "json" };
 const BANNED =
   /\b(slugs?|permalinks?|meta|excerpts?|schemas?|entry|entries|entity|entities|instances?|payloads?|deploy\w*|builds?|building|invalid|OG|hero|CTA|call to action|injections?)\b/i;
 
+/**
+ * Another service's own names for its buttons, which steps there have to say as it does:
+ * Render's, for updating.
+ */
+const THEIR_BUTTONS = /\b(Manual Deploy|Deploy latest reference)\b/g;
+
 /** What people read: the words, without the {names} and choices that get filled in. */
 function words(message: string): string {
-  return message.replace(/\{[a-zA-Z]+(, (plural|select|selectordinal|number|date|time),?)?/g, " ");
+  return message
+    .replace(/\{[a-zA-Z]+(, (plural|select|selectordinal|number|date|time),?)?/g, " ")
+    .replace(THEIR_BUTTONS, " ");
 }
 
 /** Says the site is live, rather than how to get there (PLAN.md §4, P15). */

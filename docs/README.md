@@ -6,7 +6,7 @@ Tend is an easy, fast CMS for a small website that you own. These pages say how 
 
 ## Start here
 
-- [Get started](get-started.md): on your computer, on Railway, or on a server of your own.
+- [Get started](get-started.md): on your computer, on Railway or Render, or on a server of your own.
 - [Where can Tend run?](where-can-tend-run.md)
 - [Install Node.js](install-node.md), which Tend needs on your computer.
 - [What it costs](costs.md)
@@ -26,6 +26,7 @@ Tend is an easy, fast CMS for a small website that you own. These pages say how 
 
 - [Move your site online](move-your-site.md), or to another host.
 - [Railway](railway.md), with no commands to type.
+- [Render](render.md), with no commands to type either, and a bare domain at any company.
 - [A server of your own](own-server.md), with Docker.
 - [Connect your domain](connect-your-domain.md)
 - [Update Tend](updates.md)

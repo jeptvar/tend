@@ -243,6 +243,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.getByRole("button", { name: "Check now" }).click();
         await expect(page.getByRole("status").getByRole("listitem")).toHaveCount(3);
         await page.getByText(`To use ${BARE} without www`).click();
+        await expect(page.getByRole("link", { name: "Render, in the guide" })).toHaveAttribute(
+          "href",
+          "https://tendcms.dev/docs/render",
+        );
         const results = await new AxeBuilder({ page }).analyze();
         expect(
           results.violations.map((violation) => violation.id),

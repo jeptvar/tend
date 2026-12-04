@@ -8,7 +8,7 @@ The first version, a developer preview.
 
 ### Added
 
-- **Install:** `npm create tend@latest my-site` on your computer, a Docker image for a server of your own, and a template for Railway. Nothing has to be set up first.
+- **Install:** `npm create tend@latest my-site` on your computer, a Docker image for a server of your own, and templates for Railway and Render. Nothing has to be set up first.
 - **Setup** in the browser: a name, an account and a starting point (Blog, Business, Portfolio or Blank, all but Blank with example pages and pictures, the Blog with three posts), or a backup of another site.
 - **The admin** works on a computer, a tablet and a phone, in light and dark. Overview starts with a picture of your site and what isn't on it yet. A list with nothing in it yet says what goes there and how to start, and the Trash says how long it keeps things. On a wide window, Settings has its sections down the side.
 - **Writing:** an editor for posts and pages in your site's own fonts and colour, with pictures, links, lists, tables, quotes, code and buttons. Sections and pictures move up and down with buttons, so nothing has to be dragged. It saves by itself, on the server and on your device, and works through a lost connection.

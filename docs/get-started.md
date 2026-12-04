@@ -5,7 +5,7 @@ There are three ways to start. You can begin on your computer and [move online](
 | | You need | At the end |
 |---|---|---|
 | [On my computer](#on-my-computer) | Node.js, and one command to type | Your site is ready on this computer, and only you can see it. |
-| [Online with Railway](#online-with-railway) | A Railway account and a card, and no commands | Your site is live, at an address from Railway. |
+| [Online with Railway or Render](#online-with-railway-or-render) | An account there and a card, and no commands | Your site is live, at an address from Railway or Render. |
 | [On a server of my own](#on-a-server-of-my-own) | A server, a domain, and SSH | Your site is live, at your domain. |
 
 ## On my computer
@@ -31,9 +31,9 @@ npm start
 
 On Windows, if PowerShell says that running scripts is disabled, use Command Prompt instead.
 
-## Online with Railway
+## Online with Railway or Render
 
-Railway runs Tend for you. [Railway](railway.md) has the steps, and [What it costs](costs.md) has the price.
+Railway runs Tend for you. [Railway](railway.md) has the steps, and [What it costs](costs.md) has the price. [Render](render.md) does too, for a little more, and can point a bare domain at your site at any domain company.
 
 ## On a server of my own
 

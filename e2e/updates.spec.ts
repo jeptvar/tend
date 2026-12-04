@@ -79,6 +79,18 @@ test("on Railway, the steps are Railway's, and any other update is worth a look"
   );
 });
 
+test("on Render, the steps are Render's", async ({ page, signedIn }) => {
+  await pretendUpdateIsReady(page, { security: false, platform: "render" });
+  await page.goto(`${signedIn.base}/admin/`);
+  const notice = page.getByRole("region", { name: "An update is ready" });
+  await notice.getByRole("button", { name: "How to update" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update to Tend 0.1.1" });
+  await expect(dialog.getByRole("listitem")).toHaveText([
+    "Open your Tend service on Render.",
+    "Choose Manual Deploy, then Deploy latest reference.",
+  ]);
+});
+
 test("a build of Tend's own source says it doesn't look for updates", async ({
   page,
   signedIn,

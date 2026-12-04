@@ -10,11 +10,14 @@ import { OutLink } from "./OutLink.tsx";
 const IMAGE = "ghcr.io/tendcms/tend";
 const CHANGELOG_URL = "https://github.com/tendcms/tend/blob/main/CHANGELOG.md";
 
-/** Where Tend runs, for the steps there. Render and Fly have the guide's general ones. */
-type Where = "railway" | "docker" | "local" | "other";
+/** Where Tend runs, for the steps there. Fly has the guide's general ones. */
+type Where = "railway" | "render" | "docker" | "local" | "other";
 
 function whereFrom(platform: string): Where {
-  return platform === "railway" || platform === "docker" || platform === "local"
+  return platform === "railway" ||
+    platform === "render" ||
+    platform === "docker" ||
+    platform === "local"
     ? platform
     : "other";
 }
@@ -28,6 +31,9 @@ function steps(where: Where, version: string): Step[] {
   switch (where) {
     case "railway":
       return [{ id: "update.railway.open" }, { id: "update.railway.redeploy" }];
+    // The Blueprint's image is named by its major version, which this gets the newest of.
+    case "render":
+      return [{ id: "update.render.open" }, { id: "update.render.deploy" }];
     case "docker":
       return [
         { id: "update.docker.pull", command: "docker compose pull" },

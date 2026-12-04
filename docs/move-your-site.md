@@ -3,7 +3,7 @@
 From your computer to Railway or a server of your own, or from one host to another: it's the same. Everything comes over: pages, posts, photos, settings and everyone's accounts. Once you have somewhere to put it, it takes about ten minutes.
 
 1. **Download a backup** of the site you have: **Settings**, then **Backups**, then **Download backup**. Keep it private.
-2. **Start a new Tend** where the site will be: on [Railway](railway.md), or on [a server of your own](own-server.md).
+2. **Start a new Tend** where the site will be: on [Railway](railway.md), on [Render](render.md), or on [a server of your own](own-server.md).
 3. **Open its address** and type its setup password or code.
 4. **Choose Start from a backup**, then the file. It's sent in pieces, so it can be big, and a progress bar shows how far it is. Keep the page open.
 5. **Sign in** with the same email and password as before.

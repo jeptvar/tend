@@ -359,6 +359,11 @@ function DomainSteps({ me, answer }: { me: Me; answer: DomainAnswer }) {
             <div className="grid grid-cols-1 gap-2">
               <Para id="domain.bare.cloudflare" values={names} />
               <Para id="domain.bare.render" values={names} />
+              <p>
+                <OutLink href={guide("render")}>
+                  <FormattedMessage id="domain.bare.renderGuide" />
+                </OutLink>
+              </p>
             </div>
           </Disclosure>
         </div>
