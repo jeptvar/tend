@@ -21,14 +21,14 @@
     "lighthouse": "playwright test --config=playwright.lighthouse.config.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@biomejs/biome": "^2.6.8",
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.9",
     "@playwright/test": "1.64.1",
     "@size-limit/file": "14.3.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "size-limit": "14.3.0",
     "tsdown": "^0.23.7",
     "typescript": "7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
