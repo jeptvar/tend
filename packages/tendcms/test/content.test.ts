@@ -363,6 +363,55 @@ describe("rendering every kind of content", () => {
       content: [{ type: "paragraph", content: [text("Come by")] }],
     },
     picture("wide"),
+    picture("normal"),
+    { type: "paragraph" },
+    picture("normal"),
+    {
+      type: "section",
+      attrs: { kind: "columns", preset: "1", tone: "none", align: "left" },
+      content: [
+        { type: "paragraph", content: [text("What we do")] },
+        { type: "heading", attrs: { level: 2 }, content: [text("Three things")] },
+        picture("normal"),
+        { type: "heading", attrs: { level: 3 }, content: [text("One")] },
+        { type: "paragraph", content: [text("The first.")] },
+        { type: "heading", attrs: { level: 3 }, content: [text("Two")] },
+      ],
+    },
+    {
+      type: "section",
+      attrs: { kind: "numbers", preset: "1", tone: "muted", align: "left" },
+      content: [
+        { type: "heading", attrs: { level: 3 }, content: [text("1987")] },
+        { type: "paragraph", content: [text("Since")] },
+      ],
+    },
+    {
+      type: "section",
+      attrs: { kind: "quote", preset: "1", tone: "none", align: "center" },
+      content: [
+        { type: "blockquote", content: [{ type: "paragraph", content: [text("Lovely")] }] },
+        picture("normal"),
+        { type: "paragraph", content: [text("Ana")] },
+      ],
+    },
+    {
+      type: "section",
+      attrs: { kind: "questions", preset: "1", tone: "none", align: "left" },
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [text("Good to know")] },
+        { type: "heading", attrs: { level: 3 }, content: [text("Open?")] },
+        { type: "paragraph", content: [text("Yes.")] },
+      ],
+    },
+    {
+      type: "section",
+      attrs: { kind: "cta", preset: "1", tone: "accent", align: "center" },
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [text("Come by")] },
+        { type: "button", attrs: { href: "/contact", label: "Find us" } },
+      ],
+    },
   );
 
   test("a change to what the renderer makes comes with a new RENDER_VERSION", () => {
@@ -377,8 +426,285 @@ describe("rendering every kind of content", () => {
       .update(made.text)
       .digest("hex")
       .slice(0, 16);
-    const madeBy: Record<number, string> = { 2: "bd601bc6c0b68c68" };
+    const madeBy: Record<number, string> = {
+      2: "bd601bc6c0b68c68",
+      3: "f355bdb1448f475b",
+      4: "72c8d8ab4f6a81e0",
+    };
     expect(fingerprint, `RENDER_VERSION is ${RENDER_VERSION}`).toBe(madeBy[RENDER_VERSION]);
+  });
+
+  test("pictures as wide as the words, one after another, are put together", () => {
+    const at = (n: number) => `0190b5d0-0000-7000-8000-00000000000${n}`;
+    const shown = (n: number, size = "normal") =>
+      `<tend-image data-id="${at(n)}" data-size="${size}"></tend-image>`;
+    const own = (n: number, size = "normal", caption?: string) => ({
+      type: "image",
+      attrs: { mediaId: at(n), size, ...(caption ? { caption } : {}) },
+    });
+    const { html, text: words } = renderDoc(
+      parseDoc(
+        inDoc(
+          // An empty line between two shows nothing, so it doesn't keep them apart.
+          own(1, "normal", "One"),
+          { type: "paragraph" },
+          own(2, "normal", "Two"),
+          // A wide one does, and so do words.
+          own(3, "wide"),
+          own(4),
+          { type: "paragraph", content: [text("Between")] },
+          own(5),
+          // In a section, the section decides.
+          {
+            type: "section",
+            attrs: { kind: "pictureText", preset: "1", tone: "none", align: "left" },
+            content: [own(6), own(7)],
+          },
+          own(8),
+          own(9),
+        ),
+        { allowSections: true },
+      ),
+    );
+    const captioned = (n: number, caption: string) =>
+      shown(n).replace("></", ` data-caption="${caption}"></`);
+    expect(html).toBe(
+      [
+        `<tend-gallery>${captioned(1, "One")}${captioned(2, "Two")}</tend-gallery>`,
+        shown(3, "wide"),
+        shown(4),
+        "<p>Between</p>",
+        shown(5),
+        `<section class="t-picture-text t-tone-none t-align-left" data-preset="1">${shown(6, "half")}\n${shown(7, "half")}</section>`,
+        `<tend-gallery>${shown(8)}${shown(9)}</tend-gallery>`,
+      ].join("\n"),
+    );
+    // Captions are still part of what the page says, in order.
+    expect(words).toBe("One\n\nTwo\n\nBetween");
+  });
+
+  const within = (kind: string, content: unknown[], tone = "none") => ({
+    type: "section",
+    attrs: { kind, preset: "1", tone, align: "left" },
+    content,
+  });
+  const words = (value: string) => ({ type: "paragraph", content: [text(value)] });
+  const titled = (level: number, value: string) => ({
+    type: "heading",
+    attrs: { level },
+    content: value ? [text(value)] : [],
+  });
+  const drawn = (...content: unknown[]) =>
+    renderDoc(parseDoc(inDoc(...content), { allowSections: true }));
+
+  test("the line before a section's first heading is its label, and not what the page starts with", () => {
+    const doc = parseDoc(
+      inDoc(
+        within("intro", [words("Bakery"), titled(2, "Bread"), words("Baked through the night.")]),
+        // No heading after it, or nothing in the heading: just words.
+        within("intro", [words("Only words")]),
+        within("intro", [words("Before an empty one"), titled(2, "")]),
+        // Only the line straight before the first heading.
+        within("pictureText", [words("One"), words("Two"), titled(2, "Three"), words("Four")]),
+      ),
+      { allowSections: true },
+    );
+    const { html } = renderDoc(doc);
+    expect(html).toContain('<p class="t-label">Bakery</p>\n<h2>Bread</h2>');
+    expect(html).toContain("<p>Only words</p>");
+    expect(html).toContain("<p>Before an empty one</p>");
+    expect(html).toContain('<p>One</p>\n<p class="t-label">Two</p>\n<h2>Three</h2>\n<p>Four</p>');
+    expect(html.match(/t-label/g)).toHaveLength(2);
+    // The summary comes from what the page says, not from a label over it.
+    expect(leadText(doc)).toBe("Baked through the night.");
+  });
+
+  test("a sentence isn't a label, and neither is the line before a part's Subheading", () => {
+    const sixty = "Sixty letters and spaces, which is as long as a label can be";
+    expect(sixty).toHaveLength(60);
+    const labels = (...content: unknown[]) => drawn(...content).html.match(/t-label/g) ?? [];
+    expect(labels(within("intro", [words(sixty), titled(2, "Bread")]))).toHaveLength(1);
+    expect(labels(within("intro", [words(`${sixty}!`), titled(2, "Bread")]))).toHaveLength(0);
+    // Any heading is a section's own, where it has no parts.
+    expect(labels(within("cta", [words("Open today"), titled(3, "Come early")]))).toHaveLength(1);
+    // Where it has, the line before the first part is the section's words to its visitors.
+    for (const kind of ["columns", "numbers", "questions"]) {
+      const section = within(kind, [words("What we bake"), titled(3, "Sourdough")]);
+      expect(labels(section), kind).toHaveLength(0);
+      expect(drawn(section).html, kind).toContain("<p>What we bake</p>");
+      // And it's what a page that starts there is about.
+      expect(leadText(parseDoc(inDoc(section), { allowSections: true })), kind).toBe(
+        "What we bake",
+      );
+      // Above the section's own heading, it's a label again.
+      expect(
+        labels(within(kind, [words("What we bake"), titled(2, "Three things"), titled(3, "One")])),
+        kind,
+      ).toHaveLength(1);
+    }
+  });
+
+  test("a Side by side section's parts each start at a Subheading, with the picture before it", () => {
+    const at = (n: number) => `0190b5d0-0000-7000-8000-00000000000${n}`;
+    const photo = (n: number) => ({ type: "image", attrs: { mediaId: at(n) } });
+    const shown = (n: number) => `<tend-image data-id="${at(n)}" data-size="item"></tend-image>`;
+    const { html, text: plain } = drawn(
+      within("columns", [
+        words("What we bake"),
+        titled(2, "Three things"),
+        words("Made here."),
+        photo(1),
+        titled(3, "Sourdough"),
+        words("Two days."),
+        { type: "button", attrs: { href: "/bread", label: "More" } },
+        titled(3, "Buns"),
+        photo(2),
+        titled(3, "Coffee"),
+      ]),
+    );
+    expect(html).toBe(
+      [
+        '<section class="t-side t-tone-none t-align-left" data-preset="1"><p class="t-label">What we bake</p>',
+        "<h2>Three things</h2>",
+        "<p>Made here.</p>",
+        `<div class="t-items"><div class="t-item">${shown(1)}`,
+        "<h3>Sourdough</h3>",
+        "<p>Two days.</p>",
+        '<p class="t-button-row"><a class="t-button" href="/bread">More</a></p></div><div class="t-item"><h3>Buns</h3></div><div class="t-item">' +
+          shown(2),
+        "<h3>Coffee</h3></div></div></section>",
+      ].join("\n"),
+    );
+    expect(plain).toBe(
+      [
+        "What we bake",
+        "Three things",
+        "Made here.",
+        "Sourdough",
+        "Two days.",
+        "More",
+        "Buns",
+        "Coffee",
+      ].join("\n\n"),
+    );
+    // With no heading of its own, its parts' headings are the section's, a level up.
+    const bare = drawn(
+      within("columns", [titled(3, "One"), words("First."), titled(3, "Two")]),
+    ).html;
+    expect(bare).toContain(
+      '<div class="t-item"><h2>One</h2>\n<p>First.</p></div><div class="t-item"><h2>Two</h2></div>',
+    );
+    // And with no Subheadings, it's a section of words.
+    expect(drawn(within("columns", [titled(2, "Soon"), words("Nothing yet.")])).html).toBe(
+      '<section class="t-side t-tone-none t-align-left" data-preset="1"><h2>Soon</h2>\n<p>Nothing yet.</p></section>',
+    );
+  });
+
+  test("Numbers are figures with a line under each, not headings", () => {
+    const { html, text: plain } = drawn(
+      within(
+        "numbers",
+        [titled(3, "1987"), words("The oven was built."), titled(3, "6"), words("Of us.")],
+        "muted",
+      ),
+    );
+    expect(html).toBe(
+      '<section class="t-side t-numbers t-tone-muted t-align-left" data-preset="1"><div class="t-items"><div class="t-item"><p class="t-figure">1987</p>\n<p>The oven was built.</p></div><div class="t-item"><p class="t-figure">6</p>\n<p>Of us.</p></div></div></section>',
+    );
+    expect(html).not.toMatch(/<h[1-6]/);
+    expect(plain).toBe("1987\n\nThe oven was built.\n\n6\n\nOf us.");
+  });
+
+  test("Questions open one by one, the first already open, with no script", () => {
+    const { html } = drawn(
+      within("questions", [
+        words("Good to know"),
+        titled(2, "Before you come"),
+        titled(3, "Do you <take> orders?"),
+        words("Yes."),
+        words("Two days before."),
+        titled(3, "Is there parking?"),
+        titled(3, ""),
+        words("Left over."),
+      ]),
+    );
+    expect(html).toBe(
+      [
+        '<section class="t-questions t-tone-none t-align-left" data-preset="1"><div class="t-questions-head"><p class="t-label">Good to know</p>',
+        "<h2>Before you come</h2></div>",
+        '<div class="t-questions-list"><details class="t-question" open><summary><h3>Do you &lt;take&gt; orders?</h3></summary><div class="t-answer"><p>Yes.</p>',
+        '<p>Two days before.</p></div></details><details class="t-question"><summary><h3>Is there parking?</h3></summary></details><p>Left over.</p></div></section>',
+      ].join("\n"),
+    );
+    expect(html).not.toContain("<script");
+  });
+
+  test("a Quote keeps whoever said it together: their face, then their name", () => {
+    const face = `<tend-image data-id="${ID_A}" data-size="face"></tend-image>`;
+    const { html, text: plain } = drawn(
+      within("quote", [
+        words("Kind words"),
+        titled(2, "What people say"),
+        { type: "blockquote", content: [words("The best loaf in the city.")] },
+        words("Maria Santos"),
+        { type: "image", attrs: { mediaId: ID_A } },
+        words("Comes in every Saturday"),
+        { type: "button", attrs: { href: "/more", label: "More" } },
+        words("After that."),
+      ]),
+    );
+    expect(html).toBe(
+      [
+        '<section class="t-quote t-tone-none t-align-left" data-preset="1"><p class="t-label">Kind words</p>',
+        "<h2>What people say</h2>",
+        "<blockquote><p>The best loaf in the city.</p></blockquote>",
+        `<div class="t-quote-by">${face}<div class="t-quote-who"><p>Maria Santos</p>`,
+        "<p>Comes in every Saturday</p></div></div>",
+        '<p class="t-button-row"><a class="t-button" href="/more">More</a></p>',
+        "<p>After that.</p></section>",
+      ].join("\n"),
+    );
+    expect(plain).toBe(
+      [
+        "Kind words",
+        "What people say",
+        "The best loaf in the city.",
+        "Maria Santos",
+        "Comes in every Saturday",
+        "More",
+        "After that.",
+      ].join("\n\n"),
+    );
+    // Nobody named, and nothing said.
+    expect(drawn(within("quote", [{ type: "blockquote", content: [words("Lovely.")] }])).html).toBe(
+      '<section class="t-quote t-tone-none t-align-left" data-preset="1"><blockquote><p>Lovely.</p></blockquote></section>',
+    );
+    expect(drawn(within("quote", [words("Only a name")])).html).toBe(
+      '<section class="t-quote t-tone-none t-align-left" data-preset="1"><p>Only a name</p></section>',
+    );
+  });
+
+  test("a Call to action is its words and its button, on whichever background", () => {
+    const { html } = drawn(
+      within(
+        "cta",
+        [
+          words("Open today"),
+          titled(2, "Come early"),
+          words("It goes by ten."),
+          { type: "button", attrs: { href: "/contact", label: "Find us" } },
+        ],
+        "accent",
+      ),
+    );
+    expect(html).toBe(
+      [
+        '<section class="t-cta t-tone-accent t-align-left" data-preset="1"><p class="t-label">Open today</p>',
+        "<h2>Come early</h2>",
+        "<p>It goes by ten.</p>",
+        '<p class="t-button-row"><a class="t-button" href="/contact">Find us</a></p></section>',
+      ].join("\n"),
+    );
   });
 
   test("each one comes out as the right safe HTML", () => {

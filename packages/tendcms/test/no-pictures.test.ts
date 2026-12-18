@@ -57,7 +57,7 @@ describe("without the picture component", () => {
     expect((await refused.json()).error).toEqual({
       code: "pictures_unavailable",
       message: "Tend can't prepare pictures on this server, so that wasn't done.",
-      fix: "Everything else works. Ask whoever looks after this server to look at Help.",
+      fix: "Everything else works. Ask whoever looks after this server to look at Site Health.",
       docs: "https://tendcms.dev/errors/pictures_unavailable",
     });
     // It's still the kind of file that's looked at first: this one couldn't be used anyway.
@@ -114,7 +114,7 @@ describe("without the picture component", () => {
     expect((await owner.get("/blog")).status).toBe(200);
   });
 
-  test("the admin says so, and Help says why and what to do", async () => {
+  test("the admin says so, and Site Health says why and what to do", async () => {
     const made = await makeApp();
     const owner = await setUp(made);
     expect((await (await owner.get("/api/auth/me")).json()).picturesWork).toBe(false);
@@ -123,6 +123,7 @@ describe("without the picture component", () => {
     const { findings } = await (await owner.get("/api/admin/health")).json();
     expect(findings).toContainEqual({
       kind: "FIX",
+      topic: "pictures",
       text: expect.stringMatching(
         /^Tend's picture component couldn't load on this computer \(.+\)\. Your site works and shows the pictures it has, but none can be added\. Install Tend again/,
       ),

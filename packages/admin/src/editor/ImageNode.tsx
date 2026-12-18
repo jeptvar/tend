@@ -19,6 +19,8 @@ const controlClass =
 /** On a picture, over whatever's in it. */
 const overClass =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 text-sm font-medium text-white hover:bg-white/15 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-white aria-pressed:bg-white aria-pressed:text-[#14201b]";
+/** Narrower than a part of a section is, so it's a drawing or a logo and not a photo. */
+const PART_WIDTH = 384;
 const SIZES = [
   ["normal", "image.sizeNormal"],
   ["wide", "image.sizeWide"],
@@ -73,7 +75,22 @@ function ImageView({
   const options = extension.options as ImageOptions;
   const position = getPos();
   // Inside a section the theme decides how wide it is, so there's nothing to choose.
-  const nested = typeof position === "number" && editor.state.doc.resolve(position).depth > 0;
+  const $at = typeof position === "number" ? editor.state.doc.resolve(position) : null;
+  const nested = $at !== null && $at.depth > 0;
+  const within = $at && $at.depth > 0 && $at.node(1).type.name === "section" ? $at.node(1) : null;
+  // In one of a section's parts, a photo fills the top of its card. A small picture, or one with
+  // see-through parts, is a drawing or a logo, shown whole and small. The site decides the same
+  // way (site/placeholders.ts in tendcms): Media keeps no colour for a see-through picture.
+  const inPart = within?.attrs.kind === "columns" || within?.attrs.kind === "numbers";
+  const shown = !item
+    ? undefined
+    : within?.attrs.kind === "quote"
+      ? "face"
+      : inPart
+        ? (item.width ?? 0) < PART_WIDTH || !item.dominantColor
+          ? "mark"
+          : "part"
+        : undefined;
 
   function remove() {
     // Stops it if it's still going, so a picture taken out doesn't turn up in Media anyway.
@@ -248,6 +265,7 @@ function ImageView({
     <NodeViewWrapper
       data-image-view=""
       data-size={nested ? "normal" : size}
+      data-shown={shown}
       data-chosen={selected ? "" : undefined}
       className="tend-image"
     >

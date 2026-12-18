@@ -63,7 +63,14 @@ function png(width, height, [red, green, blue]) {
 const folder = mkdtempSync(join(tmpdir(), "tend-fixture-"));
 const tend = spawn(process.execPath, [cli, "start"], {
   cwd: folder,
-  env: { ...process.env, PORT: "0", TEND_ADMIN_DEV_URL: "", TEND_DATA_DIR: join(folder, "data") },
+  // Without the update check, so what tendcms.dev lists isn't in the fixture.
+  env: {
+    ...process.env,
+    PORT: "0",
+    TEND_ADMIN_DEV_URL: "",
+    TEND_DATA_DIR: join(folder, "data"),
+    TEND_UPDATE_CHECK: "0",
+  },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let output = "";

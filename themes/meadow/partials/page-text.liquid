@@ -19,6 +19,6 @@
     {%- else -%}
       {%- assign level = 2 -%}
     {%- endif -%}
-    {%- render "business", business: business, level: level -%}
+    {%- render "business", business: business, level: level, hint: true -%}
   {%- endunless -%}
 {%- endfor -%}

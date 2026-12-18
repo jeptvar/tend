@@ -34,6 +34,9 @@ export interface MigrateResult {
 
 export class MigrationError extends PlainError {}
 
+/** What an update that stopped says last (PLAN.md J9): the version before still opens the site. */
+export const GO_BACK = "How to go back: https://tendcms.dev/docs/updates#go-back";
+
 const SNAPSHOTS_KEPT = 3;
 /** Work in the backups folder that isn't finished yet. Anything named so is removed at boot. */
 export const SNAPSHOT_TMP_PREFIX = ".tmp-";
@@ -89,7 +92,7 @@ export async function migrate(options: MigrateOptions): Promise<MigrateResult> {
       db.close();
       await putBackSnapshot(snapshotPath, options.dbPath, error);
       throw new MigrationError(
-        "The update stopped, so Tend put your site back the way it was. Nothing in your site changed.",
+        `The update stopped, so Tend put your site back the way it was. Nothing in your site changed. ${GO_BACK}`,
         { cause: error },
       );
     }
@@ -146,7 +149,7 @@ function applyInOneTransaction(
       const violations = db.pragma("foreign_key_check") as unknown[];
       if (violations.length > 0) {
         throw new MigrationError(
-          `The update would leave ${violations.length} rows pointing at rows that don't exist, so nothing was changed.`,
+          `The update would leave ${violations.length} rows pointing at rows that don't exist, so nothing was changed. ${GO_BACK}`,
         );
       }
       writeMeta(db, {

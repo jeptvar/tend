@@ -9,7 +9,7 @@ Tend needs two things: a computer that keeps running, and a disk that keeps your
 | **Your computer** | Windows, macOS or Linux, with Node.js 24 or newer. Only you can see the site. |
 | **[Railway](railway.md)**, on the Hobby plan | With a volume at `/data`, which the template makes. |
 | **[A server of your own](own-server.md)** | Any VPS with Docker, or with Node.js. |
-| **Render**, on a paid instance with a disk | Set the disk's mount path to `/data` and use the Docker image. There's no template yet. |
+| **[Render](render.md)**, on a paid instance with a disk | With a disk at `/data`, which the Blueprint makes. |
 | **Fly.io**, with a volume | Mounted at `/data`, with one machine. There's no template yet. |
 
 ## Doesn't work

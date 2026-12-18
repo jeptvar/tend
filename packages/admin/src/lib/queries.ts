@@ -18,7 +18,9 @@ export interface Me {
     addressFrom: "set" | "confirmed" | "platform" | null;
     /** Whether people anywhere could reach it there. */
     addressIsPublic: boolean;
-    visibility: "public" | "coming_soon" | "private";
+    visibility: "public" | "coming_soon" | "password" | "private";
+    /** Whose clocks a time to publish at is on. */
+    timezone: string;
   };
   starter: "blog" | "business" | "blank" | null;
   /** Where Tend runs. */
@@ -31,6 +33,8 @@ export interface Me {
     path: string;
     platform: "railway" | "render" | "fly" | "docker" | "local";
   } | null;
+  /** For whoever can publish: how many posts Writers have asked to have published. */
+  waitingForReview: number;
 }
 
 export type EntryType = "post" | "page";
@@ -47,6 +51,13 @@ export interface EntrySummary {
   rev: number;
   /** Where visitors can see it right now, if they can. */
   url: string | null;
+  /**
+   * When it goes on the site by itself, while it's scheduled. On a draft, the time it was
+   * meant to and couldn't, until someone does something about it.
+   */
+  publishAt: number | null;
+  /** When its Writer asked for it to be published, until someone does or it's taken back. */
+  reviewRequestedAt: number | null;
   firstPublishedAt: number | null;
   createdAt: number;
   updatedAt: number;
@@ -106,16 +117,46 @@ export interface RevisionDetail {
   id: string;
   kind: RevisionKind;
   title: string;
+  slug: string;
   createdAt: number;
+  /** Everything else it holds, as the server stores it: what Restore brings back. */
+  data: {
+    doc: Doc;
+    summary: string | null;
+    featuredImage: { mediaId: string } | null;
+    seo: { title: string | null; description: string | null; noindex: boolean };
+    tagIds: string[];
+  };
   previewHtml: string;
 }
 
 export const SETUP_STATUS_KEY = ["setup-status"];
 export const ME_KEY = ["me"];
 
-/** The parts of a list of posts or pages, each with its own tab. */
-export const ENTRY_VIEWS = ["all", "drafts", "published", "trash"] as const;
+/**
+ * The parts of a list of posts or pages, each with its own tab. "review" is only there while
+ * something is waiting for one.
+ */
+export const ENTRY_VIEWS = ["all", "drafts", "scheduled", "review", "published", "trash"] as const;
 export type EntryView = (typeof ENTRY_VIEWS)[number];
+
+/** Longer than this, and a list may as well wait for whoever looks at it next. */
+const LOOK_AT_MOST_EVERY_MS = 60 * 60 * 1000;
+
+/**
+ * When a list showing these should ask again, because one of them is due to go on the site:
+ * just after its time, or false if none is. The server's clock may be a moment behind.
+ */
+export function nextScheduledLook(entries: EntrySummary[] | undefined): number | false {
+  const times = (entries ?? []).flatMap((entry) =>
+    entry.status === "scheduled" && entry.publishAt !== null ? [entry.publishAt] : [],
+  );
+  if (times.length === 0) return false;
+  const wait = Math.min(...times) - Date.now();
+  // Long gone and still waiting: the server isn't putting it on, and asking won't help.
+  if (wait < -LOOK_AT_MOST_EVERY_MS) return false;
+  return Math.min(Math.max(wait, 0) + 2_000, LOOK_AT_MOST_EVERY_MS);
+}
 
 /** Every list of one kind, whichever part of it and whatever was searched for. */
 export function entriesKey(type: EntryType) {

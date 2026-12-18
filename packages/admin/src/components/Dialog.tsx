@@ -37,6 +37,7 @@ function opener(): HTMLElement | undefined {
 const SIZES = {
   md: "m-auto max-h-[90dvh] max-w-lg rounded-2xl bg-surface p-5 text-ink sm:p-7",
   lg: "m-auto max-h-[90dvh] max-w-3xl rounded-2xl bg-surface p-5 text-ink sm:p-7",
+  xl: "m-auto max-h-[90dvh] max-w-5xl rounded-2xl bg-surface p-5 text-ink sm:p-7",
   full: "m-auto h-dvh max-h-none max-w-none bg-paper p-4 text-ink sm:p-6",
   side: "side my-0 mr-auto ml-0 h-dvh max-h-none max-w-72",
   drawer: "my-0 mr-0 ml-auto h-dvh max-h-none max-w-104 bg-surface text-ink",

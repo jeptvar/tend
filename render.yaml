@@ -1,0 +1,31 @@
+# Tend on Render (PLAN.md §11, v0.3): the Docker image a release makes, with a disk for the
+# site. Render calls this file a Blueprint. The Deploy to Render button in docs/render.md
+# reads it from here, the repository's root. deploy/render/README.md says why each line is
+# as it is, and how to try it after changing it. Render can apply a change here to every
+# site made from it, until its owner turns Auto Sync off, so change it as carefully as a
+# release.
+services:
+  - type: web
+    name: tend
+    runtime: image
+    image:
+      # The newest of a major version, so Manual Deploy, then Deploy latest reference,
+      # updates it. An image-backed service never deploys by itself.
+      url: ghcr.io/tendcms/tend:0
+    # Half a processor and 512 MB of memory: $7 a month when this was written. The free
+    # instance can't have a disk, and without one the site is lost whenever it restarts.
+    plan: 0.5c-512mb
+    # Everything the site is: its data, photos and files, the copies Tend keeps, and its key.
+    # It can be made bigger later, never smaller. $0.25 a GB a month when this was written.
+    disk:
+      name: tend-data
+      mountPath: /data
+      sizeGB: 5
+    healthCheckPath: /healthz
+    envVars:
+      # Render's own default for where a web service is reached, named so Tend listens there.
+      - key: PORT
+        value: "10000"
+      # Asked for while the Blueprint is set up: the password typed once, at setup.
+      - key: TEND_SETUP_CODE
+        sync: false

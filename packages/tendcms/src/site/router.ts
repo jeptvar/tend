@@ -3,8 +3,14 @@ import { relative } from "node:path";
 import { Readable } from "node:stream";
 import { domainToUnicode } from "node:url";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { getCookie, setCookie } from "hono/cookie";
 import { ApiError } from "../api/errors.ts";
-import { currentUser } from "../auth/current-user.ts";
+import { clientIp, networkKey, rateLimitKey } from "../auth/client-ip.ts";
+import { isForeignRequest } from "../auth/csrf.ts";
+import { cookieOptions, currentUser } from "../auth/current-user.ts";
+import { verifyPassword } from "../auth/passwords.ts";
+import { TokenBuckets, WorkGate } from "../auth/ratelimit.ts";
 import { isLocalAddress } from "../config.ts";
 import { entryPath } from "../content/address.ts";
 import { type Doc, type EntryData, isMediaId } from "../content/doc.ts";
@@ -15,6 +21,7 @@ import {
   findLiveHomeSlug,
   findLivePaths,
   findLivePosts,
+  getEntry,
   type LiveEntry,
   type LiveSummary,
   listLiveForSitemap,
@@ -44,7 +51,8 @@ import {
   usedTags,
 } from "../content/tags.ts";
 import type { Orm } from "../db/client.ts";
-import { getSetting, type SiteSettings } from "../db/repo/settings.ts";
+import { getSetting, type SitePasswordSettings, type SiteSettings } from "../db/repo/settings.ts";
+import { findUsableToken, tokenId } from "../db/repo/tokens.ts";
 import { ownerExists } from "../db/repo/users.ts";
 import {
   downloadName,
@@ -58,7 +66,7 @@ import {
 } from "../media/library.ts";
 import { isIconSize, makeIcon, makeVariant, pictureError } from "../media/process.ts";
 import type { MediaStore } from "../media/store.ts";
-import type { SiteAddress } from "../site-address.ts";
+import { isHostingAddress, type SiteAddress } from "../site-address.ts";
 import {
   etagOf,
   hasAlready,
@@ -77,6 +85,14 @@ import {
   resolveMediaPlaceholders,
 } from "./placeholders.ts";
 import { buildHead, type SharedImage } from "./seo.ts";
+import {
+  cleanSitePassword,
+  createPass,
+  MAX_SITE_PASSWORD_LENGTH,
+  PASS_MAX_AGE_SECONDS,
+  passCookieName,
+  passIsGood,
+} from "./site-password.ts";
 import { statsTag } from "./stats.ts";
 import type { Theme } from "./theme.ts";
 import { createThemes, mistakeIn, type Themes } from "./themes.ts";
@@ -97,6 +113,8 @@ export interface SiteOptions {
   pageCacheBytes: number;
   /** The site's own address, which pages name in links that other sites keep, like canonical. */
   address: SiteAddress;
+  /** The server's own key, which signs what a visitor keeps for typing the site's password. */
+  secretKey: Buffer;
   /** How many proxies sit in front, so their X-Forwarded-Proto can be believed. */
   trustProxy?: number;
   now?: (() => number) | undefined;
@@ -148,6 +166,11 @@ export interface PreviewInput {
 }
 
 const POSTS_PER_PAGE = 10;
+/** How many other posts a post's page suggests reading next. */
+const MORE_POSTS = 3;
+/** Above anything a theme draws, in the site's own green, readable anywhere. */
+const PREVIEW_NOTE_STYLE =
+  "position:relative;z-index:2147483647;margin:0;padding:10px 16px;background:#14432f;color:#fff;font:500 15px/1.4 system-ui,sans-serif;text-align:center";
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const THEME_SETTLE_MS = 100;
 const FEED_SIZE = 20;
@@ -162,6 +185,28 @@ const FALLBACK_SITE: SiteSettings = {
 // Every missing address gets the same page, so this is cached once, not once per typo.
 const NOT_FOUND_KEY = "not-found";
 const COMING_SOON_KEY = "coming-soon";
+const PASSWORD_KEY = "password";
+/**
+ * Wrong tries at the site's password, by where they come from. It's one password for
+ * everyone it's given to, and may well be a word, so what keeps it from being guessed is how
+ * few tries anyone gets: 20 from one address, coming back over an hour, and a ceiling for
+ * everyone together, so a thousand addresses don't get a thousand times as many.
+ */
+const PASSWORD_TRIES_PER_HOUR_PER_ADDRESS = 20;
+const PASSWORD_TRIES_PER_HOUR_PER_NETWORK = 120;
+const PASSWORD_TRIES_PER_HOUR = 1200;
+/**
+ * Each check holds about 19 MB for tens of milliseconds, and sign-in has its own few at once
+ * besides, so a flood of tries can't fill a small server's memory.
+ */
+const PASSWORD_CHECKS_AT_ONCE = 2;
+/**
+ * Many times what the longest password takes to send, which is 1.8 kB with every character
+ * sent as three bytes written as nine.
+ */
+const PASSWORD_FORM_BYTES = 16 * 1024;
+/** How long to wait when every check of the password that can run at once is running. */
+const BUSY_RETRY_SECONDS = 5;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FOREVER = "public, max-age=31536000, immutable";
 /** The same for one person: a browser keeps it, a shared cache never does. */
@@ -176,7 +221,7 @@ const SHARE_WIDTH = 1600;
  * accent that can be read on both of these can be read on every one made from it: the page,
  * Muted sections, and the cards the business details are on (test/meadow.test.ts).
  */
-const DARK_BACKGROUNDS = ["#161312", "#241f1e"];
+const DARK_BACKGROUNDS = ["#0d0e0e", "#262727"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** Networks named by Tend. Any other link is named after its site. */
 const SOCIAL_NAMES: Record<string, string> = {
@@ -242,6 +287,11 @@ function socialName(link: { network: string; url: string }): string {
   } catch {
     return "Link";
   }
+}
+
+/** Whether pictures and files are only for whoever may see the site, as its pages are. */
+function keepsFiles(mode: VisibilitySettings["mode"]): boolean {
+  return mode === "private" || mode === "password";
 }
 
 /** The picture the site's icon is made from: the one chosen in Design, or else the logo. */
@@ -317,6 +367,11 @@ interface PageFacts {
   structured?: object[];
   /** Shows the business details, so structured data says so too. */
   showsBusiness?: boolean;
+  /**
+   * Shares no picture of the site's when it has none of its own: one only those let in may
+   * have would be a picture that doesn't open, wherever the page is shared.
+   */
+  noSiteImage?: boolean;
 }
 
 /** What every template of a page is given, and the theme they're from. */
@@ -327,7 +382,15 @@ interface PageBase {
   context: Record<string, unknown>;
 }
 
-type Access = "public" | "signedIn" | "comingSoon" | "private";
+/**
+ * What this visitor gets: the site, because it's open, they're signed in, or they've typed its
+ * password ("letIn"); or else the Coming soon page, the way to sign in, or the page that asks
+ * for the password.
+ */
+type Access = "public" | "signedIn" | "letIn" | "comingSoon" | "private" | "password";
+
+/** What the page that asks for the password says about the last try. */
+type PasswordProblem = "wrong" | "missing" | "wait";
 
 /** The public website: everything that isn't the admin or the API. */
 export function createSite(options: SiteOptions): Site {
@@ -342,6 +405,14 @@ export function createSite(options: SiteOptions): Site {
   // Kept in memory, because every request needs it and a cache hit should touch no database.
   // Every change to settings goes through changed(), which forgets it.
   let visibility: VisibilitySettings | undefined;
+  // The password visitors are asked for, kept the same way. Null when there's none.
+  let sitePassword: SitePasswordSettings | null | undefined;
+  const passwordTries = {
+    address: new TokenBuckets({ perHour: PASSWORD_TRIES_PER_HOUR_PER_ADDRESS, now }),
+    network: new TokenBuckets({ perHour: PASSWORD_TRIES_PER_HOUR_PER_NETWORK, now }),
+    everyone: new TokenBuckets({ perHour: PASSWORD_TRIES_PER_HOUR, now }),
+  };
+  const passwordChecks = new WorkGate({ limit: PASSWORD_CHECKS_AT_ONCE, reservedForPriority: 0 });
   // Once there's an Owner, there always is, so the homepage only asks until then.
   let setUp = false;
 
@@ -524,7 +595,10 @@ export function createSite(options: SiteOptions): Site {
         facts.imageId ? pictures.get(facts.imageId) : undefined,
         origin,
         facts.imageAlt,
-      ) ?? sharedImage(data.seo.imageId ? pictures.get(data.seo.imageId) : undefined, origin);
+      ) ??
+      (facts.noSiteImage
+        ? null
+        : sharedImage(data.seo.imageId ? pictures.get(data.seo.imageId) : undefined, origin));
     const business = facts.showsBusiness ? localBusiness(data, origin) : undefined;
     // The theme's own dark-mode colours are chosen with care, so only a changed accent needs
     // a dark-mode version worked out for it.
@@ -744,6 +818,18 @@ export function createSite(options: SiteOptions): Site {
     };
   }
 
+  /**
+   * The newest posts besides this one, to read next. Any publishing empties the cache, so a
+   * stored post's page never suggests one that's gone or misses one that's new.
+   */
+  async function morePosts(id: string) {
+    const newest = await listLivePosts(orm, { offset: 0, limit: MORE_POSTS + 1 });
+    return newest
+      .filter((post) => post.id !== id)
+      .slice(0, MORE_POSTS)
+      .map((post) => summaryJson(post));
+  }
+
   function websiteData(c: Context | undefined): object {
     return {
       "@context": "https://schema.org",
@@ -835,7 +921,8 @@ export function createSite(options: SiteOptions): Site {
     await loadSite();
     const tags = type === "post" ? (await liveTagsFor(orm, [entry.id])).get(entry.id) : undefined;
     const base = await pageBase(c, entryFacts(entry));
-    const html = await renderTemplate(type, base, { [type]: liveJson(entry, tags) });
+    const more = type === "post" ? { more_posts: await morePosts(entry.id) } : {};
+    const html = await renderTemplate(type, base, { [type]: liveJson(entry, tags), ...more });
     return { status: 200, html };
   }
 
@@ -865,6 +952,31 @@ export function createSite(options: SiteOptions): Site {
     return {
       status: 503,
       html: await renderTemplate("coming-soon", await pageBase(c, facts)),
+    };
+  }
+
+  /**
+   * The page that asks for the site's password, with what was wrong with the last try. It
+   * says whose site this is and nothing else about it: not its tagline or details, which
+   * Coming soon is for. 401, because the address is there and needs something first.
+   */
+  async function renderPassword(
+    c: Context | undefined,
+    problem: PasswordProblem | null = null,
+  ): Promise<RenderedPage> {
+    await loadSite();
+    const facts: PageFacts = {
+      path: "/",
+      title: site.name,
+      description: null,
+      type: "website",
+      imageId: null,
+      noindex: true,
+      noSiteImage: true,
+    };
+    return {
+      status: problem === "wait" ? 429 : 401,
+      html: await renderTemplate("password", await pageBase(c, facts), { password: { problem } }),
     };
   }
 
@@ -971,29 +1083,49 @@ export function createSite(options: SiteOptions): Site {
     return visibility.mode;
   }
 
+  /** The password visitors are asked for, if the site has one. */
+  async function passwordNow(): Promise<SitePasswordSettings | null> {
+    if (sitePassword === undefined) sitePassword = (await getSetting(orm, "site_password")) ?? null;
+    return sitePassword;
+  }
+
+  /** Whether this visitor has typed the password the site has now, and not too long ago. */
+  async function wasLetIn(c: Context): Promise<boolean> {
+    const password = await passwordNow();
+    if (!password) return false;
+    const pass = getCookie(c, passCookieName(options.address.secure));
+    return passIsGood(options.secretKey, password.id, pass, now());
+  }
+
   async function access(c: Context): Promise<Access> {
     const mode = await whoCanSee();
     if (mode === "public") return "public";
     const user = await currentUser(c, orm, options.address.secure, now());
     if (user) return "signedIn";
-    return mode === "coming_soon" ? "comingSoon" : "private";
+    if (mode === "coming_soon") return "comingSoon";
+    if (mode === "private") return "private";
+    return (await wasLetIn(c)) ? "letIn" : "password";
   }
 
   async function cachedPage(
     c: Context,
     page: string,
     render: () => Promise<RenderedPage>,
+    privately = false,
   ): Promise<Response> {
     const key = cacheOn ? cacheKey(c, page) : undefined;
-    if (key === undefined) return send(c, await render(), "off");
+    if (key === undefined) return send(c, await render(), "off", privately);
     // First, so a hit is only a memory lookup, with no database work at all.
     const hit = cache.get(key);
-    if (hit) return send(c, hit, "hit");
+    if (hit) return send(c, hit, "hit", privately);
     const startedAt = generation;
-    return send(c, store(key, await render(), startedAt), "miss");
+    return send(c, store(key, await render(), startedAt), "miss", privately);
   }
 
-  /** A page as this visitor may see it: the page itself, Coming soon, or a way to sign in. */
+  /**
+   * A page as this visitor may see it: the page itself, Coming soon, a way to sign in, or the
+   * page that asks for the site's password.
+   */
   async function cached(
     c: Context,
     key: string,
@@ -1012,8 +1144,14 @@ export function createSite(options: SiteOptions): Site {
       });
     }
     if (allowed === "comingSoon") return cachedPage(c, COMING_SOON_KEY, () => renderComingSoon(c));
+    // The same page for everyone who's asked, but nobody in between may keep it as what this
+    // address has: with the password, the same address has the page itself.
+    if (allowed === "password") return cachedPage(c, PASSWORD_KEY, () => renderPassword(c), true);
     // Someone signed in sees the real site while it's hidden, and that copy is never shared.
     if (allowed === "signedIn") return send(c, await render(), "off", true);
+    // Nor is the copy for whoever has typed the password. It's the same page for each of them,
+    // so it's kept here, as an open site's is, and sent so nothing in between keeps it.
+    if (allowed === "letIn") return cachedPage(c, key, render, true);
     return cachedPage(c, key, render);
   }
 
@@ -1033,11 +1171,58 @@ export function createSite(options: SiteOptions): Site {
     });
   }
 
+  /** The other name of the site's domain, with www or without, once one is connected. */
+  let otherName: string | null | undefined;
+
+  /**
+   * A domain's other name leads to the site's address only once that address is the one
+   * Connect your domain chose for it. One that's only been looked up isn't the site's yet, and
+   * a browser keeps a 301 for a long time. It's also the same way the domain's company was
+   * asked to forward the name, so the two can't send a visitor back and forth.
+   */
+  async function otherNameOf(home: string): Promise<string | null> {
+    const domain = await getSetting(orm, "domain").catch(() => undefined);
+    return domain && domain.main === home ? domain.also : null;
+  }
+
+  /**
+   * Where a page is now, when it's asked for at an address the site has moved on from: the
+   * one its host gave it, or its domain's other name. Only once someone has said what the
+   * site's address is, and only a name known to be the site's, so a made-up Host is never
+   * sent anywhere. The admin and the API aren't here, and answer wherever they're asked.
+   *
+   * Only what's asked for as an address of its own is sent on: by someone, or by a crawler,
+   * which doesn't say what it's for. What a page that's already open asks for is answered
+   * where it's asked. The admin, still open at the address the site had, shows the site's
+   * pictures and previews its pages from there, and is allowed to load nothing from any
+   * other address.
+   */
+  async function movedTo(c: Context): Promise<string | undefined> {
+    const known = options.address.url;
+    if (!known || options.address.source === "platform") return undefined;
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") return undefined;
+    const wantedFor = c.req.header("sec-fetch-dest");
+    if (wantedFor !== undefined && wantedFor !== "document") return undefined;
+    const asked = new URL(c.req.url);
+    const home = new URL(known).hostname;
+    if (asked.hostname === home) return undefined;
+    if (!(isHostingAddress(asked.origin) && !isHostingAddress(known))) {
+      if (otherName === undefined) otherName = await otherNameOf(home);
+      if (asked.hostname !== otherName) return undefined;
+    }
+    return `${known}${asked.pathname}${asked.search}`;
+  }
+
   const app = new Hono();
 
-  app.use("*", (c, next) => {
+  app.use("*", async (c, next) => {
     began.set(c.req.raw, performance.now());
-    return next();
+    const to = await movedTo(c);
+    if (!to) return next();
+    // The same address answers a picture on a page differently, so nothing kept in between
+    // gives one the other's answer.
+    c.header("Vary", "Sec-Fetch-Dest");
+    return c.redirect(to, 301);
   });
 
   app.onError((error, c) => {
@@ -1213,17 +1398,16 @@ export function createSite(options: SiteOptions): Site {
 
   /**
    * Who may have a picture or file. A Private site keeps them for people who can sign in,
-   * except its logo and icon, which say whose site it is on the way to signing in. While a
-   * site is Coming soon they stay reachable, because its page shows the logo, and nothing on
-   * it links to anything else. Signed in on a Private site, they're sent for that person
-   * only, so no shared cache passes them on.
+   * and one with a password for whoever has typed it, except its logo and icon, which say
+   * whose site it is on the way in. While a site is Coming soon they stay reachable, because
+   * its page shows the logo, and nothing on it links to anything else. To someone signed in
+   * or let in on a site that keeps them, they're sent for that person only, so no shared
+   * cache passes them on.
    */
   async function mediaAccess(c: Context, item: Media): Promise<"everyone" | "signedIn" | "no"> {
+    if (!keepsFiles(await whoCanSee())) return "everyone";
     const who = await access(c);
-    if (who === "public" || who === "comingSoon" || (await whoCanSee()) !== "private") {
-      return "everyone";
-    }
-    if (who === "signedIn") return "signedIn";
+    if (who === "signedIn" || who === "letIn") return "signedIn";
     if (pictureKeys.opens(c.req.query("key"), item.id, now())) return "signedIn";
     const design = await settingValue(orm, "design");
     return item.id === design.logoId || item.id === siteIconId(design) ? "everyone" : "no";
@@ -1272,6 +1456,116 @@ export function createSite(options: SiteOptions): Site {
     });
   });
 
+  // A private preview (PLAN.md v0.3): a post or page as it is, for whoever has the link, however
+  // hidden the site is. It's never kept, and never listed by search engines. A link that
+  // doesn't work is like any address with nothing at it.
+  app.get("/p/:token", async (c) => {
+    const link = findUsableToken(orm, "preview", tokenId(c.req.param("token")), now());
+    const entry = link?.entryId ? await getEntry(orm, link.entryId) : undefined;
+    if (!entry || entry.trashedAt !== null) return notFound(c);
+    const html = await sharedPreview(
+      {
+        type: entry.type,
+        isHome: entry.isHome,
+        title: entry.title,
+        slug: entry.slug,
+        data: entry.data as PreviewInput["data"],
+        firstPublishedAt: entry.firstPublishedAt,
+        now: now(),
+      },
+      entry.publishedRevId === null ? "no" : entry.dirty === 1 ? "changed" : "same",
+    );
+    return c.html(html, 200, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+  });
+
+  /** The page that asks for the password again, saying what was wrong with the last try. */
+  async function askAgain(
+    c: Context,
+    problem: PasswordProblem | null,
+    retryAfterSeconds = 0,
+  ): Promise<Response> {
+    const response = send(c, await renderPassword(c, problem), "off", true);
+    if (retryAfterSeconds > 0) response.headers.set("Retry-After", String(retryAfterSeconds));
+    return response;
+  }
+
+  /**
+   * Spends one try from each allowance this visitor's tries come out of: their address's,
+   * their network's, and everyone's together. If any is used up, none is spent, and this says
+   * how long until there's a try again.
+   */
+  function spendTry(ip: string): { giveBack: () => void } | { wait: number } {
+    const allowances: [TokenBuckets, string][] = [[passwordTries.address, rateLimitKey(ip)]];
+    const network = networkKey(ip);
+    if (network) allowances.push([passwordTries.network, network]);
+    allowances.push([passwordTries.everyone, "everyone"]);
+    const spent: typeof allowances = [];
+    const giveBack = () => {
+      for (const [buckets, key] of spent) buckets.refund(key);
+    };
+    for (const [buckets, key] of allowances) {
+      const result = buckets.take(key);
+      if (!result.allowed) {
+        giveBack();
+        return { wait: result.retryAfterSeconds };
+      }
+      spent.push([buckets, key]);
+    }
+    return { giveBack };
+  }
+
+  const passwordForm = bodyLimit({
+    maxSize: PASSWORD_FORM_BYTES,
+    onError: (c) => c.text("That's more than a password.", 413),
+  });
+
+  // The site's password, typed on the page that asks for it. The form sends it to the address
+  // that was asked for, so whoever has it is back where they were going, with nothing in the
+  // address to say where that is. Only wrong tries count: the right password gives its back.
+  app.post("*", passwordForm, async (c) => {
+    if ((await whoCanSee()) !== "password") return c.notFound();
+    // As the address was sent, with one slash in front, so it can't name another site.
+    const { pathname, search } = new URL(c.req.url);
+    const back = `/${trimSlashes(pathname)}${search}`;
+    const who = await access(c);
+    if (who === "signedIn" || who === "letIn") return c.redirect(back, 303);
+    // Another site's page can't spend this visitor's tries, or let them in.
+    const foreign = isForeignRequest({
+      secFetchSite: c.req.header("sec-fetch-site"),
+      origin: c.req.header("origin"),
+      host: c.req.header("host"),
+      publicUrl: options.address.setUrl,
+    });
+    if (foreign) return askAgain(c, null);
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+    const typed = typeof form.password === "string" ? cleanSitePassword(form.password) : "";
+    if (typed === "") return askAgain(c, "missing");
+    const password = await passwordNow();
+    // Longer than one can be, so it's wrong without a check, and without spending a try.
+    if (!password || typed.length > MAX_SITE_PASSWORD_LENGTH) return askAgain(c, "wrong");
+    const ip = clientIp(c, options.trustProxy ?? 0);
+    const tried = spendTry(ip);
+    if ("wait" in tried) return askAgain(c, "wait", tried.wait);
+    if (!passwordChecks.tryEnter(false)) {
+      tried.giveBack();
+      return askAgain(c, "wait", BUSY_RETRY_SECONDS);
+    }
+    let right: boolean;
+    try {
+      right = await verifyPassword(password.hash, typed);
+    } finally {
+      passwordChecks.leave();
+    }
+    if (!right) return askAgain(c, "wrong");
+    tried.giveBack();
+    const secure = options.address.secure;
+    setCookie(c, passCookieName(secure), createPass(options.secretKey, password.id, now()), {
+      ...cookieOptions(secure),
+      maxAge: PASS_MAX_AGE_SECONDS,
+    });
+    return c.redirect(back, 303);
+  });
+
   app.get("/feed", (c) => c.redirect("/rss.xml", 301));
   app.get("/rss.xml", (c) => cached(c, "/rss.xml", () => renderFeed(c)));
   app.get("/sitemap.xml", (c) => cached(c, "/sitemap.xml", () => renderSitemap(c)));
@@ -1314,7 +1608,7 @@ export function createSite(options: SiteOptions): Site {
     }
     // Only now, when nothing on the site is here: live pages always win over redirects.
     const who = await access(c);
-    if (who === "public" || who === "signedIn") {
+    if (who === "public" || who === "signedIn" || who === "letIn") {
       const to = await followRedirect(orm, pathname);
       if (to) return c.redirect(to.includes("?") ? to : `${to}${search}`, 301);
     }
@@ -1342,6 +1636,8 @@ export function createSite(options: SiteOptions): Site {
 
   function changed(path?: string): void {
     visibility = undefined;
+    sitePassword = undefined;
+    otherName = undefined;
     // The change may be to which theme the site uses.
     if (options.watchTheme) inBackground(watchTheme);
     if (!cacheOn) return;
@@ -1373,10 +1669,15 @@ export function createSite(options: SiteOptions): Site {
     const html = /<head[^>]*>/i.test(rendered)
       ? rendered.replace(/<head[^>]*>/i, (tag) => `${tag}${head}`)
       : `${head}${rendered}`;
-    return (await whoCanSee()) === "private" ? pictureKeys.addTo(html, now()) : html;
+    return keepsFiles(await whoCanSee()) ? pictureKeys.addTo(html, now()) : html;
   }
 
   async function preview(input: PreviewInput): Promise<string> {
+    return await asPreview(await drawPreview(input));
+  }
+
+  /** A post or page as it would be on the site, with what's saved and not published. */
+  async function drawPreview(input: PreviewInput): Promise<string> {
     const doc: Doc = input.data.doc;
     const { html, text } = renderDoc(doc);
     const slug = input.slug || "preview";
@@ -1405,9 +1706,26 @@ export function createSite(options: SiteOptions): Site {
     await loadSite();
     const base = await pageBase(undefined, entryFacts(entry), { preview: true });
     const more = { [input.type === "post" ? "post" : "page"]: liveJson(entry) };
-    return await asPreview(
-      await renderTemplate(input.isHome === 1 ? "home" : input.type, base, more),
-    );
+    return await renderTemplate(input.isHome === 1 ? "home" : input.type, base, more);
+  }
+
+  /**
+   * The same, for whoever was sent a link to it (PLAN.md v0.3), in a tab of its own. A line at
+   * the top says it's a preview, so nobody takes it for what's on the site.
+   */
+  async function sharedPreview(input: PreviewInput, onSite: "no" | "changed" | "same") {
+    const words = {
+      no: "A preview: this isn't on the site yet.",
+      changed: "A preview: these changes aren't on the site yet.",
+      same: "A preview: this is on the site as it is.",
+    }[onSite];
+    const note = `<p lang="en" role="note" style="${PREVIEW_NOTE_STYLE}">${words}</p>`;
+    const drawn = await drawPreview(input);
+    const html = /<body[^>]*>/i.test(drawn)
+      ? drawn.replace(/<body[^>]*>/i, (tag) => `${tag}${note}`)
+      : `${note}${drawn}`;
+    // Pictures on a hidden site need a key, which a preview gets as the admin's does.
+    return keepsFiles(await whoCanSee()) ? pictureKeys.addTo(html, now()) : html;
   }
 
   async function previewDesign(design: DesignSettings): Promise<string> {

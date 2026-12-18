@@ -8,6 +8,8 @@
   "no_posts": "There are no posts yet.",
   "no_posts_tagged": "There are no posts with this tag yet.",
   "more_posts": "More posts",
+  "all_posts": "All posts",
+  "read_more": "Read more",
   "newer": "Newer posts",
   "older": "Older posts",
   "not_found": "Page not found",
@@ -19,5 +21,12 @@
   "contact": "Contact",
   "call": "Call {phone}",
   "hours": "Opening hours",
-  "closed": "Closed"
+  "closed": "Closed",
+  "business_none": "Your address, phone and opening hours show here once you add them in Settings.",
+  "password_needed": "This site needs a password.",
+  "password_label": "Password",
+  "password_button": "Open the site",
+  "password_wrong": "That password isn't right. Check it and try again.",
+  "password_missing": "Type the password to open the site.",
+  "password_wait": "Too many tries. Wait a few minutes, then try again."
 }

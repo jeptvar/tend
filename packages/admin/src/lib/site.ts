@@ -163,7 +163,13 @@ export interface Business {
 }
 
 export interface Visibility {
-  mode: "public" | "coming_soon" | "private";
+  mode: "public" | "coming_soon" | "password" | "private";
+}
+
+/** Who can see the site, and whether visitors have a password to type. Never the password. */
+export interface StoredVisibility extends Stored<Visibility> {
+  hasPassword: boolean;
+  passwordSetAt: number | null;
 }
 
 export interface SearchSettings {

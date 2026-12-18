@@ -2,7 +2,9 @@ name: docker
 
 # The image people run (PLAN.md §13): the tendcms that's on npm, in an image for each kind of
 # processor, on GitHub's container registry. release.yml runs it for a release. Every week it's
-# made again for the newest one, to take Debian's and Node.js's security fixes since.
+# made again for the newest one, to take Debian's and Node.js's security fixes since. Each is
+# signed with Cosign, keyless, as this workflow (PLAN.md §12), with a list of everything in it
+# attached as an SPDX document. docs/releasing.md says how to check them.
 on:
   workflow_call:
     inputs:
@@ -66,6 +68,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Cosign signs as this workflow, with the token GitHub gives it: there's no key to keep.
+      id-token: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
       IMAGE: ${{ needs.version.outputs.image }}
@@ -104,14 +108,27 @@ jobs:
           docker run --rm --volume "$RUNNER_TEMP/trivy:/root/.cache/trivy" \
             --volume /var/run/docker.sock:/var/run/docker.sock \
             "$TRIVY" image $TRIVY_FLAGS --exit-code 1 tend:release
+      # Every package in it, with its version, for whoever checks it against advisories of
+      # their own: the same Trivy, writing an SBOM rather than looking anything up.
+      - name: List what's in it
+        run: |
+          docker run --rm --volume "$RUNNER_TEMP/trivy:/root/.cache/trivy" \
+            --volume /var/run/docker.sock:/var/run/docker.sock --volume "$RUNNER_TEMP:/out" \
+            "$TRIVY" image --format spdx-json --output /out/sbom.spdx.json tend:release
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       # By processor for now. Nobody's told to use these, and the next job puts them together.
-      - name: Push it
+      # Each is signed by its digest, which no tag can be moved away from, with its list of
+      # what's in it attested beside it.
+      - name: Push it, signed, with its list
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker tag tend:release "$IMAGE:$VERSION-$ARCH"
           docker push "$IMAGE:$VERSION-$ARCH"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION-$ARCH" --format '{{json .Manifest}}' | jq --raw-output .digest)
+          cosign sign --yes "$IMAGE@$digest"
+          cosign attest --yes --type spdxjson --predicate "$RUNNER_TEMP/sbom.spdx.json" "$IMAGE@$digest"
       - name: Show what Tend printed, if that failed
         if: failure()
         run: docker logs tend || true
@@ -122,12 +139,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       packages: write
+      id-token: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
       IMAGE: ${{ needs.version.outputs.image }}
       TAGS: ${{ needs.version.outputs.tags }}
     steps:
-      - name: Put them together under every tag
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Every tag names the same list of the two, so signing it once signs what each tag pulls.
+      - name: Put them together under every tag, and sign that
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -137,3 +157,5 @@ jobs:
               "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           done
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq --raw-output .digest)
+          cosign sign --yes "$IMAGE@$digest"

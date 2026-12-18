@@ -8,6 +8,7 @@ import {
   textLinkClass,
 } from "../components/AuthLayout.tsx";
 import { Dialog } from "../components/Dialog.tsx";
+import { EmptyState } from "../components/EmptyState.tsx";
 import { Icon } from "../components/icons.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { Tabs } from "../components/Tabs.tsx";
@@ -604,9 +605,7 @@ function SiteMenuScreen({ me }: { me: Me }) {
         </p>
       )}
       {stored && items.length === 0 && !stored.automatic && (
-        <p className="dashed mt-5 px-6 py-10 text-center text-muted">
-          <FormattedMessage id="menu.empty" />
-        </p>
+        <EmptyState icon="menu" title={<FormattedMessage id="menu.empty" />} />
       )}
 
       <ol ref={listRef} className="card mt-5 divide-y divide-line px-5 empty:hidden sm:px-6">

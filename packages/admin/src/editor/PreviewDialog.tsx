@@ -1,10 +1,11 @@
 import { useId, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
-import { iconButtonClass } from "../components/AuthLayout.tsx";
+import { iconButtonClass, secondaryButtonClass } from "../components/AuthLayout.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { Icon } from "../components/icons.tsx";
 import { PageFrame } from "../components/PageFrame.tsx";
 import { Tabs } from "../components/Tabs.tsx";
+import { SharePreview } from "./SharePreview.tsx";
 
 /** What people write, as it'll be. It can't reach out of its frame. */
 export function PreviewFrame({
@@ -52,10 +53,20 @@ export function DeviceChoice({
   );
 }
 
-export function PreviewDialog({ html, onClose }: { html: string; onClose: () => void }) {
+export function PreviewDialog({
+  html,
+  onClose,
+  share,
+}: {
+  html: string;
+  onClose: () => void;
+  /** For whoever could publish it: a link to send, to see it before it's on the site. */
+  share?: { entryId: string; base: string } | undefined;
+}) {
   const intl = useIntl();
   const headingId = useId();
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [sharing, setSharing] = useState(false);
   return (
     <Dialog labelledBy={headingId} onClose={onClose} size="full">
       <div className="flex h-full flex-col gap-3">
@@ -64,6 +75,17 @@ export function PreviewDialog({ html, onClose }: { html: string; onClose: () => 
             <FormattedMessage id="preview.heading" />
           </h2>
           <DeviceChoice device={device} onChange={setDevice} />
+          {share && (
+            <button
+              type="button"
+              aria-expanded={sharing}
+              onClick={() => setSharing(!sharing)}
+              className={secondaryButtonClass}
+            >
+              <Icon name="link" className="size-4.5" />
+              <FormattedMessage id="preview.share" />
+            </button>
+          )}
           <button
             type="button"
             aria-label={intl.formatMessage({ id: "common.close" })}
@@ -73,6 +95,11 @@ export function PreviewDialog({ html, onClose }: { html: string; onClose: () => 
             <Icon name="close" />
           </button>
         </div>
+        {share && sharing && (
+          <div className="max-h-[60dvh] shrink-0 overflow-y-auto">
+            <SharePreview entryId={share.entryId} base={share.base} />
+          </div>
+        )}
         <div className="flex min-h-0 flex-1 justify-center">
           <PreviewFrame
             html={html}

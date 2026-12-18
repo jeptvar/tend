@@ -231,7 +231,14 @@ try {
   const startAgain = () => {
     again = spawn(process.execPath, [cli, "start"], {
       cwd,
-      env: { ...process.env, PORT: "0", TEND_ADMIN_DEV_URL: "", TEND_DATA_DIR: restored },
+      env: {
+        ...process.env,
+        PORT: "0",
+        TEND_ADMIN_DEV_URL: "",
+        TEND_DATA_DIR: restored,
+        // A restored site is set up, so a release's own version would look for updates.
+        TEND_UPDATE_CHECK: "0",
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     output = "";

@@ -9,8 +9,11 @@ import {
   expect,
   openHistory,
   openSettings,
+  passwordTypedLongAgo,
   photo,
   pretendDataIsAtRisk,
+  pretendRecoveryIsSet,
+  pretendUpdateIsReady,
   type Site,
   test,
   upload,
@@ -207,6 +210,7 @@ async function adminScreens(page: Page, site: Site): Promise<[string, string][]>
     ["settings: visitor stats", "/admin/settings/stats"],
     ["settings: advanced", "/admin/settings/advanced"],
     ["settings: backups", "/admin/settings/backups"],
+    ["settings: site health", "/admin/settings/health"],
     ["people", "/admin/people"],
     ["account", "/admin/account"],
     ["help", "/admin/help"],
@@ -310,7 +314,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${signedIn.base}/admin/help`);
       await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
       for (const summary of await page.locator("summary").all()) await summary.click();
-      await expect(page.getByText(/gets security fixes until/)).toBeVisible();
+      await expect(page.getByRole("link", { name: "Go to Site Health" })).toBeVisible();
       await expectNoViolations(page, "help, with everything open");
 
       await page.setViewportSize({ width: 375, height: 812 });
@@ -384,6 +388,37 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "at risk");
     });
 
+    test("something to fix has no accessibility violations, on Overview or Site Health", async ({
+      page,
+      signedIn,
+    }) => {
+      await pretendRecoveryIsSet(page);
+      await page.goto(`${signedIn.base}/admin/`);
+      await expect(page.getByRole("region", { name: "Something needs fixing" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectNoViolations(page, "overview, with something to fix");
+      await page.goto(`${signedIn.base}/admin/settings/health`);
+      await expect(page.getByRole("region", { name: "Signing in" })).toBeVisible();
+      await expectNoViolations(page, "site health, with something to fix");
+    });
+
+    test("an update, and how to get it, have no accessibility violations", async ({
+      page,
+      signedIn,
+    }) => {
+      await pretendUpdateIsReady(page, { security: true, platform: "docker" });
+      await page.goto(`${signedIn.base}/admin/`);
+      const notice = page.getByRole("region", { name: "An update with security fixes is ready" });
+      await expect(notice).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectNoViolations(page, "overview, with an update");
+      await notice.getByRole("button", { name: "How to update" }).click();
+      const dialog = page.getByRole("dialog", { name: "Update to Tend 0.1.1" });
+      await dialog.getByText("Show details for your developer").click();
+      await expect(dialog.getByText("npm install tendcms@0.1.1")).toBeVisible();
+      await expectNoViolations(page, "how to update, with the details");
+    });
+
     test("the editor has no accessibility violations, whatever's open", async ({
       page,
       signedIn,
@@ -451,6 +486,43 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(page, "the success screen");
     });
 
+    test("asking for the password again has no accessibility violations", async ({
+      page,
+      signedIn,
+    }) => {
+      passwordTypedLongAgo(signedIn);
+      await page.goto(`${signedIn.base}/admin/people`);
+      await page.getByLabel("Their email").fill("ana@example.com");
+      await page.getByRole("button", { name: "Make an invite link" }).click();
+      const question = page.getByRole("dialog", { name: "Type your password to carry on" });
+      await expect(question).toBeVisible();
+      await expectNoViolations(page, "the password again");
+      await question.getByRole("button", { name: "Carry on" }).click();
+      await expect(question.getByText("Type your password.")).toBeVisible();
+      await expectNoViolations(page, "the password again, with nothing typed");
+    });
+
+    test("publishing later has no accessibility violations", async ({ page, signedIn }) => {
+      const post = await createEntry(page, signedIn, { title: "Later" });
+      await page.goto(`${signedIn.base}/admin/posts/${post.id}`);
+      await page.getByRole("button", { name: "Publish post" }).click();
+      const review = page.getByRole("dialog", { name: "Ready to publish?" });
+      await review.getByRole("radio", { name: "Later" }).check();
+      await expect(review.getByLabel("Time")).toBeVisible();
+      await expectNoViolations(page, "the review, for later");
+      await review.getByRole("button", { name: "Schedule post" }).click();
+      await expect(
+        page.getByRole("dialog", { name: /^Your post goes on your site/ }),
+      ).toBeVisible();
+      await expectNoViolations(page, "the screen after scheduling");
+      await page.getByRole("button", { name: "Keep editing" }).click();
+      await expect(page.getByTestId("save-status")).toContainText("Goes on your site");
+      await expectNoViolations(page, "a scheduled post");
+      await page.goto(`${signedIn.base}/admin/posts?show=scheduled`);
+      await expect(page.getByText(/^Goes on /)).toBeVisible();
+      await expectNoViolations(page, "the scheduled posts");
+    });
+
     test("preview and History have no accessibility violations", async ({ page, signedIn }) => {
       const post = await createEntry(page, signedIn, { title: "A post", publish: true });
       await page.goto(`${signedIn.base}/admin/posts/${post.id}`);
@@ -466,6 +538,58 @@ for (const colorScheme of ["light", "dark"] as const) {
         .click();
       await expect(page.frameLocator("iframe").getByRole("heading", { level: 1 })).toBeVisible();
       await expectNoViolations(page, "History", { skipFrame: true });
+    });
+
+    test("what's different in a version has no accessibility violations", async ({
+      page,
+      signedIn,
+    }) => {
+      const post = await createEntry(page, signedIn, {
+        title: "A post",
+        body: "Fresh bread every day.",
+        publish: true,
+      });
+      const changed = await page.request.patch(`${signedIn.base}/api/admin/entries/${post.id}`, {
+        headers: { "If-Match": String(post.rev) },
+        data: {
+          title: "A changed post",
+          doc: {
+            type: "doc",
+            content: [
+              { type: "paragraph", content: [{ type: "text", text: "Fresh rolls every day." }] },
+              { type: "paragraph", content: [{ type: "text", text: "Closed on Mondays." }] },
+            ],
+          },
+        },
+      });
+      expect(changed.status()).toBe(200);
+      await page.goto(`${signedIn.base}/admin/posts/${post.id}`);
+      await openHistory(page);
+      const history = page.getByRole("dialog", { name: "History" });
+      await history.getByRole("button", { name: /Published/ }).click();
+      await history.getByRole("button", { name: "What's different" }).click();
+      await expect(history.locator("del").first()).toBeVisible();
+      await expectNoViolations(page, "History, what's different");
+    });
+
+    test("bringing in content has no accessibility violations", async ({ page, signedIn }) => {
+      const post = await createEntry(page, signedIn, { title: "Brought back", publish: true });
+      const zip = await page.request.get(`${signedIn.base}/api/admin/exports/download`);
+      expect(zip.status()).toBe(200);
+      const path = join(signedIn.folder, "content.zip");
+      writeFileSync(path, await zip.body());
+      const entry = `${signedIn.base}/api/admin/entries/${post.id}`;
+      await page.request.post(`${entry}/trash`, { data: {} });
+      expect((await page.request.delete(entry, { data: {} })).status()).toBe(204);
+
+      await page.goto(`${signedIn.base}/admin/settings/backups`);
+      await expect(page.getByRole("heading", { name: "Bring in content" })).toBeVisible();
+      await expectNoViolations(page, "settings: your content");
+      await page.getByLabel("Content file").setInputFiles(path);
+      await page.getByRole("button", { name: "Look at what's in it…" }).click();
+      const dialog = page.getByRole("dialog", { name: /^Bring in what's in content\.zip/ });
+      await expect(dialog.getByText("Adds 1 post.")).toBeVisible();
+      await expectNoViolations(page, "what's in a file of content");
     });
 
     test("the Trash and toasts have no accessibility violations", async ({ page, signedIn }) => {
@@ -547,6 +671,28 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoViolations(stranger, "coming soon");
     });
 
+    test("asking for the site's password has no accessibility violations, here or in Settings", async ({
+      page,
+      signedIn,
+      browser,
+    }) => {
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      await page.getByRole("radio", { name: /Anyone with the password/ }).check();
+      await expect(page.getByLabel("Password for visitors")).toBeVisible();
+      await expectNoViolations(page, "settings with a password");
+      await page.request.put(`${signedIn.base}/api/admin/settings/visibility`, {
+        data: { mode: "password", password: "bread-and-butter" },
+      });
+      const stranger = await (await browser.newContext({ colorScheme })).newPage();
+      await stranger.goto(`${signedIn.base}/`);
+      await expect(stranger.getByText("This site needs a password.")).toBeVisible();
+      await expectNoViolations(stranger, "password");
+      await stranger.getByLabel("Password").fill("bread-and-jam");
+      await stranger.getByRole("button", { name: "Open the site" }).click();
+      await expect(stranger.getByRole("alert")).toBeVisible();
+      await expectNoViolations(stranger, "password, after a wrong one");
+    });
+
     test("Media's details and the picture dialogs have no accessibility violations", async ({
       page,
       signedIn,
@@ -611,6 +757,7 @@ test.describe("at phone widths", () => {
       "/admin/settings/stats",
       "/admin/settings/advanced",
       "/admin/settings/backups",
+      "/admin/settings/health",
       "/admin/people",
       "/admin/account",
       "/admin/help",
@@ -676,6 +823,7 @@ test.describe("at phone widths", () => {
       "/admin/settings/stats",
       "/admin/settings/advanced",
       "/admin/settings/backups",
+      "/admin/settings/health",
       "/admin/pages",
       "/admin/people",
       "/admin/account",

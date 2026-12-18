@@ -1,6 +1,7 @@
 {%- comment -%}
   The fonts a site can choose in Design, as CSS: on every page, and in the admin, so what's
-  written there looks as it will here. Each file has a few alphabets' letters, and is only
+  written there looks as it will here. Clean is each device's own, with Windows 11's newer
+  one first, which is drawn for screens. Each file has a few alphabets' letters, and is only
   fetched by a page that has some of them. Until it's there, a font the device has takes its
   place, stretched to take up the same room, so nothing moves when it arrives. Windows, macOS
   and iOS have Arial and Georgia, Linux mostly has one as wide as Arial, and Android has Roboto
@@ -151,5 +152,10 @@
   --tend-heading-tracking: -0.02em;
   --tend-radius: 1.75rem;
   --tend-radius-button: 999px;
+}
+{%- when "clean" -%}
+:root {
+  --tend-font-body: "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --tend-font-heading: "Segoe UI Variable Display", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 {%- endcase -%}

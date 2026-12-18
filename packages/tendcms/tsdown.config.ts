@@ -22,7 +22,26 @@ export default defineConfig({
     // are devDependencies and get bundled (PLAN.md §7, P11). Anything else that
     // ends up in the bundle must be added here on purpose.
     neverBundle: ["better-sqlite3", "sharp", "@node-rs/argon2"],
-    onlyBundle: ["hono", "@hono/node-server", "drizzle-orm", "zod", "liquidjs", "fflate"],
+    onlyBundle: [
+      "hono",
+      "@hono/node-server",
+      "drizzle-orm",
+      "zod",
+      "liquidjs",
+      "fflate",
+      // Passkeys, and what SimpleWebAuthn is made of: CBOR, and ASN.1 and X.509 readers for
+      // the certificates some devices send. It loads on the first passkey request.
+      "@simplewebauthn/server",
+      "@levischuck/tiny-cbor",
+      "@hexagon/base64",
+      /^@peculiar\//,
+      "asn1js",
+      "pvtsutils",
+      "pvutils",
+      "reflect-metadata",
+      "tslib",
+      "tsyringe",
+    ],
   },
   copy: [
     { from: "../admin/dist", to: "dist", rename: "admin" },

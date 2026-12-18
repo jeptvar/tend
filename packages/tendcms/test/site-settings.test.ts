@@ -1351,8 +1351,11 @@ describe("the site's address (PLAN.md J10)", () => {
     );
     expect((await owner.post("/api/admin/address", { address: AT.Origin }, AT)).status).toBe(200);
     expect(await me()).toMatchObject({ address: AT.Origin, addressFrom: "confirmed" });
-    // The page kept for the old address goes with it.
-    expect((await page(made, "https://rise.up.railway.app/")).html).toContain(
+    // The address the host gave it leads to the new one, where the page names itself.
+    const moved = await made.app.request("https://rise.up.railway.app/");
+    expect(moved.status).toBe(301);
+    expect(moved.headers.get("location")).toBe("https://rise.example.com/");
+    expect((await page(made, "https://rise.example.com/")).html).toContain(
       'rel="canonical" href="https://rise.example.com/"',
     );
   });

@@ -16,6 +16,11 @@ const heading = (words: string) => ({
   attrs: { level: 2 },
   content: [text(words)],
 });
+const subheading = (words: string) => ({
+  type: "heading",
+  attrs: { level: 3 },
+  content: [text(words)],
+});
 const button = (label: string) => ({ type: "button", attrs: { href: "/contact", label } });
 const picture = (mediaId: string, caption?: string) => ({
   type: "image",
@@ -316,6 +321,57 @@ test.describe("every kind of section", () => {
                 style,
               ),
               section("contact", [heading("Come by"), paragraph(link)], { ...style, preset: "2" }),
+              section(
+                "columns",
+                [
+                  paragraph(text("What we bake")),
+                  heading("Three things"),
+                  paragraph(text("Made here. "), link),
+                  picture(id),
+                  subheading("Sourdough"),
+                  paragraph(text("Two days in the making. "), link),
+                  button("About the loaves"),
+                  subheading("Buns"),
+                  list,
+                  subheading("Coffee"),
+                  quote,
+                ],
+                { ...style, preset: index % 2 ? "2" : "1" },
+              ),
+              section(
+                "numbers",
+                [subheading("1987"), paragraph(text("Since. "), link), subheading("6"), list],
+                style,
+              ),
+              section(
+                "quote",
+                [quote, picture(id), paragraph(text("Maria Santos")), paragraph(text("A regular"))],
+                style,
+              ),
+              section(
+                "questions",
+                [
+                  paragraph(text("Good to know")),
+                  heading("Before you come"),
+                  paragraph(link),
+                  subheading("Do you take orders?"),
+                  paragraph(text("Yes. "), link),
+                  subheading("Is there parking?"),
+                  list,
+                ],
+                { ...style, preset: index % 2 ? "2" : "1" },
+              ),
+              section(
+                "cta",
+                [
+                  paragraph(text("Open today")),
+                  heading("Come early"),
+                  paragraph(text("It goes by ten. "), link),
+                  button("Find us"),
+                  button("The menu"),
+                ],
+                style,
+              ),
             ];
           }),
           paragraph(text("And on the page itself. "), link),
@@ -330,6 +386,10 @@ test.describe("every kind of section", () => {
           await page.setViewportSize({ width, height: 900 });
           await page.goto(`${signedIn.base}${url}`);
           await page.waitForLoadState("networkidle");
+          // Every answer open, so the words in them are checked as well.
+          await page.evaluate(() => {
+            for (const each of document.querySelectorAll("details")) each.open = true;
+          });
           const { violations } = await new AxeBuilder({ page }).analyze();
           expect(
             violations.map(({ id: rule, nodes }) => `${rule}: ${nodes[0]?.target}`),

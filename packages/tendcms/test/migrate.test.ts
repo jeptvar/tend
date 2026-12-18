@@ -195,6 +195,7 @@ describe("migrate", () => {
 
     add("INSERT INTO child (id, parent_id) VALUES (99, 404);");
     await expect(migrate(options)).rejects.toThrow(MigrationError);
+    await expect(migrate(options)).rejects.toThrow(/nothing was changed\. How to go back: /);
     expect(meta(options.dbPath, "schema_version")).toBe("1");
     expect(count(options.dbPath, "child")).toBe(3);
   });
@@ -212,7 +213,9 @@ describe("migrate", () => {
           throw new Error("post-migration step failed");
         },
       }),
-    ).rejects.toThrow(/put your site back the way it was/);
+    ).rejects.toThrow(
+      /put your site back the way it was\. .*How to go back: https:\/\/tendcms\.dev\/docs\/updates#go-back$/,
+    );
 
     expect(meta(options.dbPath, "schema_version")).toBe("1");
     expect(

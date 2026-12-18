@@ -9,6 +9,7 @@ import { saveSnapshot } from "../src/db/migrate.ts";
 import { cleanUpMedia, removeRetiredOriginals } from "../src/media/library.ts";
 import { checkUpload, processImage, sniff, widthsFor } from "../src/media/process.ts";
 import { clearSizesIfLow, MediaStore } from "../src/media/store.ts";
+import { galleryRows } from "../src/site/placeholders.ts";
 import { type MadeApp, makeApp, setUp } from "./auth-helpers.ts";
 
 const MEDIA = "/api/admin/media";
@@ -637,6 +638,75 @@ describe("pictures on pages", () => {
     const html = await (await made.app.request("/blog/with-a-picture")).text();
     expect(html).not.toContain("Gone soon");
     expect(html).not.toContain("<figure");
+  });
+
+  test("pictures side by side are in rows as tall as each other, each sized for its share", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made);
+    const wide = await withPicture(owner, await png(1600, 900, "#884422"));
+    const tall = await withPicture(owner, await png(800, 1200, "#228844"));
+    const plain = await withPicture(owner, await png(1200, 800, "#224488"));
+    await publish(owner, {
+      doc: inDoc(image(plain.id, { caption: "First" }), image(tall.id), image(wide.id)),
+    });
+    const html = await (await made.app.request("/blog/with-a-picture")).text();
+    // One row of three, its pictures' widths over their heights added up: 1.5 + 0.6667 + 1.7778.
+    expect(html).toContain(
+      '<div class="t-gallery"><div class="t-gallery-row" style="--tend-row:3.9445"><figure class="t-image t-size-gallery" style="--tend-ratio:1.5"><img ',
+    );
+    expect(html).toContain('<figure class="t-image t-size-gallery" style="--tend-ratio:0.6667">');
+    expect(html).toContain('<figure class="t-image t-size-gallery" style="--tend-ratio:1.7778">');
+    // 73 rem of the row's 76 is pictures, the rest gaps, and 1.5 is 38% of 3.9445.
+    expect(html).toContain('sizes="(min-width: 82rem) 28rem, (min-width: 46rem) 39vw, 100vw"');
+    expect(html).toContain("<figcaption>First</figcaption></figure>");
+    expect(html.match(/fetchpriority="high"/g)).toHaveLength(1);
+    expect(html).not.toContain("tend-gallery");
+  });
+
+  test("of pictures side by side, one left to show is as wide as the words again", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made);
+    const kept = await withPicture(owner, await png(1200, 800, "#884422"));
+    const gone = await withPicture(owner, await png(1200, 800, "#228844"));
+    await publish(owner, { doc: inDoc(image(kept.id), image(gone.id)) });
+    const page = async () => (await made.app.request("/blog/with-a-picture")).text();
+    expect(await page()).toContain('<div class="t-gallery">');
+    await owner.post(`${MEDIA}/${gone.id}/trash`, {});
+    const html = await page();
+    expect(html).toContain('<figure class="t-image t-size-normal"><img ');
+    expect(html).not.toContain("t-gallery");
+    expect(html.match(/<figure/g)).toHaveLength(1);
+  });
+
+  test("a picture narrower than the words stays on its own at its own size, keeping others apart", async () => {
+    const made = await makeApp();
+    const owner = await setUp(made);
+    const first = await withPicture(owner, await png(1200, 800, "#884422"));
+    const second = await withPicture(owner, await png(1200, 800, "#228844"));
+    const badge = await withPicture(owner, await png(300, 300, "#aa3333"));
+    const last = await withPicture(owner, await png(1200, 800, "#224488"));
+    await publish(owner, {
+      doc: inDoc(image(first.id), image(second.id), image(badge.id), image(last.id)),
+    });
+    const html = await (await made.app.request("/blog/with-a-picture")).text();
+    const sizes = [...html.matchAll(/<figure class="t-image t-size-(\w+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(sizes).toEqual(["gallery", "gallery", "normal", "normal"]);
+    expect(html.match(/<div class="t-gallery-row"/g)).toHaveLength(1);
+  });
+
+  test("rows of pictures side by side come close to one height, with none left by itself", () => {
+    const landscape = 4 / 3;
+    const portrait = 2 / 3;
+    expect(galleryRows(Array(2).fill(landscape))).toEqual([2]);
+    expect(galleryRows(Array(3).fill(landscape))).toEqual([3]);
+    expect(galleryRows(Array(4).fill(landscape))).toEqual([2, 2]);
+    expect(galleryRows(Array(6).fill(landscape))).toEqual([3, 3]);
+    // Tall ones share a row with more of them, and a panorama has one to itself.
+    expect(galleryRows(Array(4).fill(portrait))).toEqual([4]);
+    expect(galleryRows([3, landscape, landscape])).toEqual([1, 2]);
+    expect(galleryRows([])).toEqual([]);
   });
 
   test("what uses a picture is listed, and it can't be deleted while the site shows it", async () => {

@@ -18,6 +18,8 @@ function parseCommandLine(argv: string[]) {
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },
         open: { type: "boolean" },
+        zip: { type: "boolean" },
+        "dry-run": { type: "boolean" },
       },
     });
   } catch (error) {
@@ -50,6 +52,15 @@ async function main(argv: string[]): Promise<void> {
       return (await loadCommands()).backup(argument);
     case "restore":
       return (await loadCommands()).restore(argument);
+    case "export":
+      if (!values.zip) {
+        throw new ConfigError(
+          "Say what to save it as: tendcms export --zip saves the site's content to a zip file.",
+        );
+      }
+      return (await loadCommands()).exportContent(argument);
+    case "import":
+      return (await loadCommands()).importContent(argument, { dryRun: values["dry-run"] === true });
     case "theme":
       return (await loadCommands()).theme(rest);
     // Not through loadCommands: it says what's wrong with components that don't load.

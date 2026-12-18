@@ -1,7 +1,9 @@
 {%- comment -%}
   The business details from Settings. Their headings sit one level under the heading before
   them on the page, so whatever shows them passes that level. Without one they're level 3,
-  as under a section's own heading.
+  as under a section's own heading. Where a page has a place for them and there are none yet,
+  `hint` says where they come from, in the theme's words and not the page's, so it goes by
+  itself once there are some.
 {%- endcomment -%}
 {%- assign level = level | default: 3 -%}
 {% if business.has_any %}
@@ -37,4 +39,6 @@
   </div>
   {% endif %}
 </div>
+{% elsif hint %}
+<p class="t-business-none">{{ "business_none" | t }}</p>
 {% endif %}

@@ -6,7 +6,12 @@ import { Icon } from "../components/icons.tsx";
 import { onThisComputer } from "../lib/hosts.ts";
 import { useMediaItems } from "../lib/media.ts";
 import type { EntryFull, EntryType, Me } from "../lib/queries.ts";
+import { clockAt, momentAt, siteTimeText, timeZoneName } from "../lib/zoned-time.ts";
 import type { Check, CheckTarget } from "./checks.ts";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Where Later starts, the first time: tomorrow morning on the site's clock. */
+const FIRST_TIME = "09:00";
 
 /** Copying only has a modern way to do it on https and localhost, so this falls back. */
 async function copyText(text: string): Promise<boolean> {
@@ -34,6 +39,10 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** A date or a time to publish at: as tall as a button, and wide enough for the browser's own. */
+const timeFieldClass =
+  "min-h-11 rounded-xl border border-edge bg-field px-3 text-base focus-visible:outline-3 focus-visible:outline-brand aria-invalid:border-danger";
+
 /** Who can see it once it's published, when that isn't everyone (PLAN.md P15). */
 function WhoSees({ me }: { me: Me }) {
   const id = onThisComputer()
@@ -58,6 +67,7 @@ export function PublishDialog({
   problem,
   canEditMenu,
   onPublish,
+  onKeepDraft,
   onFix,
   onGoTo,
   onClose,
@@ -77,7 +87,10 @@ export function PublishDialog({
   problem: string | null;
   /** Whether this person can change the site menu. */
   canEditMenu: boolean;
-  onPublish: (options: { addToMenu: boolean }) => void;
+  /** With a time, it goes on the site by itself then. */
+  onPublish: (options: { addToMenu: boolean; at?: number }) => void;
+  /** It won't go on the site by itself: for something scheduled, or that missed its time. */
+  onKeepDraft: () => void;
   onFix: (field: "title" | "slug") => void;
   /** Leads to what a check is about. */
   onGoTo: (target: CheckTarget) => void;
@@ -110,6 +123,22 @@ export function PublishDialog({
   const [addToMenu, setAddToMenu] = useState(() => (entry.menu?.size ?? 0) < 6);
   const menuHintId = useId();
 
+  // Only what isn't on the site yet can wait for a time (PLAN.md §5). The times are on the
+  // site's clock, which is said beside them, wherever this is being written.
+  const timeZone = me.site.timezone;
+  const canWait = entry.url === null;
+  const waitingFor = entry.status === "scheduled" ? entry.publishAt : null;
+  const missedAt = entry.status === "draft" ? entry.publishAt : null;
+  const [later, setLater] = useState(waitingFor !== null);
+  const [date, setDate] = useState(() => clockAt(waitingFor ?? Date.now() + DAY_MS, timeZone).date);
+  const [time, setTime] = useState(() =>
+    waitingFor === null ? FIRST_TIME : clockAt(waitingFor, timeZone).time,
+  );
+  const [timeProblem, setTimeProblem] = useState<string | null>(null);
+  const whenName = useId();
+  const zoneHintId = useId();
+  const dateRef = useRef<HTMLInputElement>(null);
+
   // The button that was just pressed has gone, so the good news gets the focus.
   useEffect(() => {
     if (done) headingRef.current?.focus();
@@ -120,7 +149,7 @@ export function PublishDialog({
       <Dialog labelledBy={headingId} onClose={onClose}>
         <div className="grid grid-cols-1 gap-4">
           <span className="grid size-14 place-items-center rounded-full bg-mint text-brand">
-            <Icon name="done" className="size-7" />
+            <Icon name={waitingFor === null ? "done" : "clock"} className="size-7" />
           </span>
           <h2
             ref={headingRef}
@@ -128,7 +157,14 @@ export function PublishDialog({
             tabIndex={-1}
             className="text-2xl font-bold outline-none"
           >
-            <FormattedMessage id={type === "post" ? "publish.donePost" : "publish.donePage"} />
+            {waitingFor === null ? (
+              <FormattedMessage id={type === "post" ? "publish.donePost" : "publish.donePage"} />
+            ) : (
+              <FormattedMessage
+                id={type === "post" ? "publish.scheduledPost" : "publish.scheduledPage"}
+                values={{ when: siteTimeText(intl, waitingFor, timeZone) }}
+              />
+            )}
           </h2>
           <p className="rounded-xl bg-sunken px-4 py-3 font-medium [overflow-wrap:anywhere]">
             {fullAddress}
@@ -144,31 +180,42 @@ export function PublishDialog({
             {problem}
           </p>
           <div className="flex flex-wrap gap-3">
-            <a
-              href={entry.url ?? entry.address.path}
-              target="_blank"
-              rel="noopener"
-              className={primaryButtonClass}
-            >
-              <FormattedMessage id={type === "post" ? "publish.viewPost" : "publish.viewPage"} />
-            </a>
-            <button
-              type="button"
-              className={secondaryButtonClass}
-              onClick={() => {
-                void copyText(fullAddress).then((worked) =>
-                  setCopied(worked ? "copied" : "failed"),
-                );
-              }}
-            >
-              <FormattedMessage id="publish.copy" />
-            </button>
+            {/* Until its time, there's nothing at its address to see or pass on. */}
+            {waitingFor === null && (
+              <>
+                <a
+                  href={entry.url ?? entry.address.path}
+                  target="_blank"
+                  rel="noopener"
+                  className={primaryButtonClass}
+                >
+                  <FormattedMessage
+                    id={type === "post" ? "publish.viewPost" : "publish.viewPage"}
+                  />
+                </a>
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  onClick={() => {
+                    void copyText(fullAddress).then((worked) =>
+                      setCopied(worked ? "copied" : "failed"),
+                    );
+                  }}
+                >
+                  <FormattedMessage id="publish.copy" />
+                </button>
+              </>
+            )}
             <button type="button" className={secondaryButtonClass} onClick={onWriteAnother}>
               <FormattedMessage
                 id={type === "post" ? "publish.anotherPost" : "publish.anotherPage"}
               />
             </button>
-            <button type="button" className={secondaryButtonClass} onClick={onClose}>
+            <button
+              type="button"
+              className={waitingFor === null ? secondaryButtonClass : primaryButtonClass}
+              onClick={onClose}
+            >
               <FormattedMessage id="publish.keepEditing" />
             </button>
           </div>
@@ -178,6 +225,26 @@ export function PublishDialog({
   }
 
   const blocked = noTitle || addressProblem !== null;
+  const waiting = canWait && later;
+
+  function publishOrSchedule(): void {
+    if (blocked || busy) return;
+    if (!waiting) {
+      onPublish({ addToMenu: offerMenu && addToMenu });
+      return;
+    }
+    const at = momentAt(date, time, timeZone);
+    // Checked again by the server, whose clock is the one that counts.
+    const why = at === null ? "publish.needsTime" : at <= Date.now() ? "publish.timePassed" : null;
+    if (why !== null || at === null) {
+      setTimeProblem(intl.formatMessage({ id: why ?? "publish.needsTime" }));
+      dateRef.current?.focus();
+      return;
+    }
+    setTimeProblem(null);
+    onPublish({ addToMenu: offerMenu && addToMenu, at });
+  }
+
   return (
     <Dialog labelledBy={headingId} onClose={onClose}>
       <div className="grid grid-cols-1 gap-5">
@@ -221,6 +288,15 @@ export function PublishDialog({
             </div>
           </div>
         </div>
+
+        {missedAt !== null && (
+          <p className="rounded-2xl border border-danger bg-danger-soft p-4">
+            <FormattedMessage
+              id="publish.missed"
+              values={{ when: siteTimeText(intl, missedAt, timeZone) }}
+            />
+          </p>
+        )}
 
         {noTitle && (
           <div className="grid gap-2 rounded-2xl border border-danger bg-danger-soft p-4">
@@ -282,6 +358,83 @@ export function PublishDialog({
           </div>
         )}
 
+        {canWait && (
+          <fieldset className="grid gap-1">
+            <legend className="text-sm text-muted">
+              <FormattedMessage id="publish.when" />
+            </legend>
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="radio"
+                name={whenName}
+                checked={!later}
+                onChange={() => {
+                  setLater(false);
+                  setTimeProblem(null);
+                }}
+                className="h-5 w-5 accent-brand"
+              />
+              <FormattedMessage id="publish.now" />
+            </label>
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="radio"
+                name={whenName}
+                checked={later}
+                onChange={() => setLater(true)}
+                className="h-5 w-5 accent-brand"
+              />
+              <FormattedMessage id="publish.later" />
+            </label>
+            {later && (
+              <div className="grid gap-2 pl-8">
+                <div className="flex flex-wrap gap-3">
+                  <label className="grid gap-1">
+                    <span className="text-sm font-medium">
+                      <FormattedMessage id="publish.date" />
+                    </span>
+                    <input
+                      ref={dateRef}
+                      type="date"
+                      value={date}
+                      min={clockAt(Date.now(), timeZone).date}
+                      aria-describedby={zoneHintId}
+                      aria-invalid={timeProblem !== null}
+                      onChange={(event) => {
+                        setDate(event.target.value);
+                        setTimeProblem(null);
+                      }}
+                      className={timeFieldClass}
+                    />
+                  </label>
+                  <label className="grid gap-1">
+                    <span className="text-sm font-medium">
+                      <FormattedMessage id="publish.time" />
+                    </span>
+                    <input
+                      type="time"
+                      value={time}
+                      aria-describedby={zoneHintId}
+                      aria-invalid={timeProblem !== null}
+                      onChange={(event) => {
+                        setTime(event.target.value);
+                        setTimeProblem(null);
+                      }}
+                      className={timeFieldClass}
+                    />
+                  </label>
+                </div>
+                <p id={zoneHintId} className="text-sm text-muted">
+                  <FormattedMessage
+                    id="publish.timeZone"
+                    values={{ zone: timeZoneName(timeZone) }}
+                  />
+                </p>
+              </div>
+            )}
+          </fieldset>
+        )}
+
         {offerMenu && (
           <div className="grid gap-1">
             <label className="flex min-h-11 items-center gap-3">
@@ -301,32 +454,48 @@ export function PublishDialog({
         )}
 
         <p role="alert" className="font-medium text-danger empty:sr-only">
-          {problem}
+          {timeProblem ?? problem}
         </p>
 
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
             aria-disabled={blocked || busy}
-            onClick={() => {
-              if (!blocked && !busy) onPublish({ addToMenu: offerMenu && addToMenu });
-            }}
+            onClick={publishOrSchedule}
             className={`${primaryButtonClass} aria-disabled:opacity-60`}
           >
             <FormattedMessage
               id={
                 busy
-                  ? "editor.publishing"
+                  ? waiting
+                    ? "editor.scheduling"
+                    : "editor.publishing"
                   : entry.url
                     ? "editor.publishChanges"
-                    : type === "post"
-                      ? "publish.postNow"
-                      : "publish.pageNow"
+                    : waiting
+                      ? type === "post"
+                        ? "publish.schedulePost"
+                        : "publish.schedulePage"
+                      : type === "post"
+                        ? "publish.postNow"
+                        : "publish.pageNow"
               }
             />
           </button>
+          {(waitingFor !== null || missedAt !== null) && (
+            <button
+              type="button"
+              aria-disabled={busy}
+              onClick={() => {
+                if (!busy) onKeepDraft();
+              }}
+              className={`${secondaryButtonClass} aria-disabled:opacity-60`}
+            >
+              <FormattedMessage id="publish.keepDraft" />
+            </button>
+          )}
           <button type="button" className={secondaryButtonClass} onClick={onClose}>
-            <FormattedMessage id="publish.notYet" />
+            <FormattedMessage id={waitingFor === null ? "publish.notYet" : "common.close"} />
           </button>
         </div>
       </div>

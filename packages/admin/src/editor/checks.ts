@@ -34,6 +34,38 @@ function walk(nodes: DocNode[], visit: (node: DocNode) => void): void {
   }
 }
 
+function isSubheading(node: DocNode): boolean {
+  return node.type === "heading" && Number(node.attrs?.level) === 3;
+}
+
+function hasWords(node: DocNode): boolean {
+  return (node.content ?? []).some((child) => (child.text ?? "").trim() !== "");
+}
+
+/**
+ * The level the site gives a part's Subheading, where that isn't the one it's written at. In
+ * a section whose parts sit side by side or open one by one, a part's heading is the section's
+ * own unless the section has a heading before its parts, and a figure is no heading at all
+ * (content/render-doc.ts in tendcms). Without this, Numbers would always look like a level
+ * had been skipped.
+ */
+function drawnLevels(doc: Doc): Map<DocNode, number | null> {
+  const levels = new Map<DocNode, number | null>();
+  for (const section of doc.content) {
+    const kind = section.type === "section" ? section.attrs?.kind : undefined;
+    if (kind !== "columns" && kind !== "numbers" && kind !== "questions") continue;
+    const blocks = section.content ?? [];
+    const first = blocks.findIndex(isSubheading);
+    const opens = blocks
+      .slice(0, Math.max(first, 0))
+      .some((node) => node.type === "heading" && hasWords(node));
+    for (const node of blocks.filter(isSubheading)) {
+      levels.set(node, kind === "numbers" ? null : opens ? 3 : 2);
+    }
+  }
+  return levels;
+}
+
 /** Every other page or post this links to. */
 export function linkedIds(doc: Doc): string[] {
   const ids = new Set<string>();
@@ -104,11 +136,15 @@ export function findChecks(
   let skippedAt: number | null = null;
   const vagueLinks = new Set<string>();
   const addressless: string[] = [];
+  const drawn = drawnLevels(doc);
   walk(doc.content, (node) => {
     if (node.type === "heading") {
-      const level = Number(node.attrs?.level);
-      if (level > previousLevel + 1) skippedAt ??= headings;
-      previousLevel = level;
+      const level = drawn.has(node) ? drawn.get(node) : Number(node.attrs?.level);
+      if (typeof level === "number") {
+        if (level > previousLevel + 1) skippedAt ??= headings;
+        previousLevel = level;
+      }
+      // Counted either way: it's by where it comes among them that one is found again.
       headings++;
     }
     if (node.type === "button" && !node.attrs?.href) {

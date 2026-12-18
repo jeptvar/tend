@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
   createEntry,
@@ -116,6 +117,53 @@ test("a downloaded backup is put back from Settings, once the password is right"
   await expect(page.getByText(/^Rise Bakery is back as it was on /)).toBeVisible();
   await signIn(page, signedIn);
   expect(await postTitles(page, signedIn)).not.toContain("Written after the backup");
+});
+
+test("content comes back from a file of it, and Undo takes it out again", async ({
+  page,
+  signedIn,
+}) => {
+  const post = await createEntry(page, signedIn, {
+    title: "Written before the file",
+    body: "Still here.",
+    publish: true,
+  });
+  await page.goto(`${signedIn.base}/admin/settings/backups`);
+  const section = page.getByRole("region", { name: "Your content" });
+  const download = page.waitForEvent("download");
+  await section.getByRole("link", { name: "Download your content" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^rise-bakery-content-\d{4}-\d{2}-\d{2}\.zip$/);
+  // Under its own name, as it would be on someone's computer.
+  const zip = join(signedIn.folder, file.suggestedFilename());
+  await file.saveAs(zip);
+
+  const entry = `${signedIn.base}/api/admin/entries/${post.id}`;
+  expect((await page.request.post(`${entry}/trash`, { data: {} })).status()).toBe(200);
+  expect((await page.request.delete(entry, { data: {} })).status()).toBe(204);
+  expect((await page.request.get(`${signedIn.base}${post.url}`)).status()).toBe(404);
+
+  await section.getByLabel("Content file").setInputFiles(zip);
+  await section.getByRole("button", { name: "Look at what's in it…" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Bring in what's in rise-bakery-content-/ });
+  await expect(dialog.getByText("Adds 1 post.")).toBeVisible();
+  await expect(
+    dialog.getByText(/things in it are on this site already, and stay as they are\.$/),
+  ).toBeVisible();
+  // Looking changed nothing.
+  expect((await page.request.get(entry)).status()).toBe(404);
+  await dialog.getByRole("button", { name: "Bring it in", exact: true }).click();
+
+  await expect(page.getByText("Brought in 1 post.")).toBeVisible();
+  await expect(dialog).toBeHidden();
+  expect((await page.request.get(`${signedIn.base}${post.url}`)).status()).toBe(200);
+  expect(
+    (await postTitles(page, signedIn)).filter((title) => title === "Written before the file"),
+  ).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Taken back out.")).toBeVisible();
+  expect((await page.request.get(entry)).status()).toBe(404);
 });
 
 test("a site that would be lost with its container says so on every screen, backup first", async ({

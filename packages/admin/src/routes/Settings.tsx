@@ -14,6 +14,7 @@ import { Field, optionClass, PasswordField, radioClass } from "../components/fie
 import { Icon, type IconName } from "../components/icons.tsx";
 import { MediaPicker } from "../components/MediaPicker.tsx";
 import { OutLink } from "../components/OutLink.tsx";
+import { downloadWithPassword } from "../components/PasswordAgain.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { showToast } from "../components/Toast.tsx";
 import { Waiting } from "../components/Waiting.tsx";
@@ -47,13 +48,34 @@ import {
   type SearchSettings,
   STATS_SERVICES,
   type Stored,
+  type StoredVisibility,
   settingKey,
   type Visibility,
   type VisitorStats,
 } from "../lib/site.ts";
+import { ContentSection } from "./settings/Content.tsx";
+import { SiteHealthSection } from "./settings/SiteHealth.tsx";
 
-const SECTIONS = ["general", "business", "search", "stats", "advanced", "backups"] as const;
+const SECTIONS = [
+  "general",
+  "business",
+  "search",
+  "stats",
+  "advanced",
+  "backups",
+  "health",
+] as const;
 type Section = (typeof SECTIONS)[number];
+
+const SECTION_ICONS: Record<Section, IconName> = {
+  general: "settings",
+  business: "store",
+  search: "search",
+  stats: "chart",
+  advanced: "code",
+  backups: "archive",
+  health: "heart",
+};
 
 const inputClass =
   "min-h-11 w-full rounded-xl border border-edge bg-field px-3 text-lg placeholder:text-muted focus-visible:outline-3 focus-visible:outline-brand";
@@ -62,10 +84,58 @@ const cardClass = "card grid grid-cols-1 gap-4 p-5 sm:p-7";
 const formClass = "card grid grid-cols-1 gap-6 p-5 sm:p-7";
 const warningClass = "rounded-2xl border border-wait-line bg-wait-soft p-4";
 
-/** Loads one setting, and saves it with an Undo toast, like every other site-wide change. */
-function useSetting<T>(name: string) {
+/** Settings the admin shows elsewhere too: the site's name, and who can see the site. */
+const SHOWN_ELSEWHERE = new Set(["general", "visibility"]);
+
+/**
+ * After a save: says it's saved, with Undo, or else what happened instead, which is that
+ * nothing changed unless the screen says otherwise.
+ */
+function useSavedToast(name: string) {
   const intl = useIntl();
   const queryClient = useQueryClient();
+  const refresh = () => {
+    if (SHOWN_ELSEWHERE.has(name)) void queryClient.invalidateQueries({ queryKey: ME_KEY });
+  };
+  return (
+    answer: { saved: boolean; undoId: string | null },
+    unsaved = "settings.nothingChanged",
+  ) => {
+    refresh();
+    if (!answer.saved) {
+      showToast({ message: intl.formatMessage({ id: unsaved }) });
+      return;
+    }
+    showToast({
+      message: intl.formatMessage({ id: "settings.saved" }),
+      action: {
+        label: intl.formatMessage({ id: "list.undo" }),
+        run: () => {
+          void api<unknown>(`/admin/settings/${name}/undo`, {
+            method: "POST",
+            body: { undoId: answer.undoId },
+          })
+            .then((undone) => {
+              queryClient.setQueryData(settingKey(name), undone);
+              refresh();
+              showToast({ message: intl.formatMessage({ id: "settings.undone" }) });
+            })
+            .catch((error: unknown) =>
+              showToast({
+                message: errorText(error, intl.formatMessage({ id: "offline.body" })),
+                sticky: true,
+              }),
+            );
+        },
+      },
+    });
+  };
+}
+
+/** Loads one setting, and saves it with an Undo toast, like every other site-wide change. */
+function useSetting<T>(name: string) {
+  const queryClient = useQueryClient();
+  const toastSaved = useSavedToast(name);
   const query = useQuery({
     queryKey: settingKey(name),
     queryFn: () => api<Stored<T>>(`/admin/settings/${name}`),
@@ -81,35 +151,39 @@ function useSetting<T>(name: string) {
     onSuccess: (answer, sent) => {
       queryClient.setQueryData(settingKey(name), answer);
       settleScreenDraft(`settings:${name}`, sent);
-      // The site's name shows in the admin too.
-      if (name === "general") void queryClient.invalidateQueries({ queryKey: ME_KEY });
-      if (!answer.saved) {
-        showToast({ message: intl.formatMessage({ id: "settings.nothingChanged" }) });
-        return;
-      }
-      showToast({
-        message: intl.formatMessage({ id: "settings.saved" }),
-        action: {
-          label: intl.formatMessage({ id: "list.undo" }),
-          run: () => {
-            void api<Stored<T>>(`/admin/settings/${name}/undo`, {
-              method: "POST",
-              body: { undoId: answer.undoId },
-            })
-              .then((undone) => {
-                queryClient.setQueryData(settingKey(name), undone);
-                if (name === "general") void queryClient.invalidateQueries({ queryKey: ME_KEY });
-                showToast({ message: intl.formatMessage({ id: "settings.undone" }) });
-              })
-              .catch((error: unknown) =>
-                showToast({
-                  message: errorText(error, intl.formatMessage({ id: "offline.body" })),
-                  sticky: true,
-                }),
-              );
-          },
-        },
-      });
+      toastSaved(answer);
+    },
+  });
+  return { query, save };
+}
+
+/** Who can see the site, with the password visitors type, which is sent with it and never kept here. */
+interface VisibilityChange extends Visibility {
+  password?: string;
+}
+
+/**
+ * Who can see the site. The same as any setting, except that a new password for visitors can
+ * go with it, which Undo never takes back: only who can see the site.
+ */
+function useVisibility() {
+  const queryClient = useQueryClient();
+  const toastSaved = useSavedToast("visibility");
+  const query = useQuery({
+    queryKey: settingKey("visibility"),
+    queryFn: () => api<StoredVisibility>("/admin/settings/visibility"),
+    refetchOnWindowFocus: false,
+  });
+  const save = useMutation({
+    mutationFn: (change: VisibilityChange) =>
+      api<StoredVisibility & { saved: boolean; passwordChanged: boolean }>(
+        "/admin/settings/visibility",
+        { method: "PUT", body: change },
+      ),
+    onSuccess: (answer, sent) => {
+      queryClient.setQueryData(settingKey("visibility"), answer);
+      settleScreenDraft("settings:visibility", { mode: sent.mode });
+      toastSaved(answer, answer.passwordChanged ? "settings.sitePassword.changed" : undefined);
     },
   });
   return { query, save };
@@ -244,39 +318,49 @@ function GeneralForm({
 const VISIBILITIES = [
   { option: "public", icon: "world" },
   { option: "coming_soon", icon: "clock" },
+  { option: "password", icon: "key" },
   { option: "private", icon: "lock" },
 ] as const satisfies { option: Visibility["mode"]; icon: IconName }[];
 
 function VisibilityForm({
-  value,
+  stored,
   onSave,
   busy,
   error,
 }: {
-  value: Visibility;
-  onSave: (value: Visibility, done: () => void) => void;
+  stored: StoredVisibility;
+  onSave: (change: VisibilityChange, done: () => void) => void;
   busy: boolean;
   error: unknown;
 }) {
   const intl = useIntl();
   const name = useId();
+  const { value, hasPassword, passwordSetAt } = stored;
   const draft = useScreenDraft<Visibility>("settings:visibility", value);
   const mode = (draft.value ?? value).mode;
   const setMode = (next: Visibility["mode"]) => draft.set({ mode: next });
-  const { changed } = draft;
+  // Typed here, and gone once it's saved: a password isn't kept in the admin, even unsaved.
+  const [password, setPassword] = useState("");
+  const typed = mode === "password" ? password.trim() : "";
+  const changed = draft.changed || typed !== "";
   return (
     <form
-      className={formClass}
+      className={`${formClass} @container`}
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !busy) onSave({ mode }, () => draft.saved({ mode }));
+        if (!changed || busy) return;
+        onSave({ mode, ...(typed ? { password } : {}) }, () => {
+          draft.saved({ mode });
+          setPassword("");
+        });
       }}
     >
       <fieldset>
         <legend className="mb-4 text-xl font-bold">
           <FormattedMessage id="settings.visibility" />
         </legend>
-        <div className="grid gap-3 md:grid-cols-3">
+        {/* Side by side only where the form is wide enough for each one's words. */}
+        <div className="grid gap-3 @[43rem]:grid-cols-2">
           {VISIBILITIES.map(({ option, icon }) => (
             <label key={option} className={optionClass}>
               <input
@@ -299,7 +383,27 @@ function VisibilityForm({
           ))}
         </div>
       </fieldset>
-      <SaveRow busy={busy} changed={changed} error={error} />
+      {mode === "password" && (
+        <PasswordField
+          label={intl.formatMessage({
+            id: hasPassword ? "settings.sitePassword.new" : "settings.sitePassword",
+          })}
+          hint={
+            hasPassword && passwordSetAt !== null
+              ? intl.formatMessage(
+                  { id: "settings.sitePassword.set" },
+                  { date: intl.formatDate(passwordSetAt, { dateStyle: "long" }) },
+                )
+              : intl.formatMessage({ id: "settings.sitePassword.hint" })
+          }
+          error={fieldError(error, "password")}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          maxLength={200}
+        />
+      )}
+      <SaveRow busy={busy} changed={changed} error={error} fields={["password"]} />
     </form>
   );
 }
@@ -323,7 +427,7 @@ function AddressSection({ me }: { me: Me }) {
 
 function GeneralSection({ me }: { me: Me }) {
   const general = useSetting<General>("general");
-  const visibility = useSetting<Visibility>("visibility");
+  const visibility = useVisibility();
   return (
     <div className="grid grid-cols-1 gap-5">
       {general.query.data ? (
@@ -339,8 +443,8 @@ function GeneralSection({ me }: { me: Me }) {
       <AddressSection me={me} />
       {visibility.query.data ? (
         <VisibilityForm
-          value={visibility.query.data.value}
-          onSave={(value, done) => visibility.save.mutate(value, { onSuccess: done })}
+          stored={visibility.query.data}
+          onSave={(change, done) => visibility.save.mutate(change, { onSuccess: done })}
           busy={visibility.save.isPending}
           error={visibility.save.error}
         />
@@ -399,9 +503,6 @@ function BusinessForm({
         if (changed && !busy) onSave(form, () => draft.saved(form));
       }}
     >
-      <p className="text-muted sm:col-span-full">
-        <FormattedMessage id="business.hint" />
-      </p>
       <div className="grid gap-2 sm:col-span-full">
         <label htmlFor={addressId} className="font-medium">
           <FormattedMessage id="business.address" />
@@ -981,7 +1082,7 @@ const VERY_LOW_DISK = 0.9;
 
 /**
  * Settings → Backups (PLAN.md §13): the whole site as one private download, the copies Tend
- * keeps on this server, and how much space is left on it.
+ * keeps on this server, how much space is left on it, and the site's content as a file.
  */
 function BackupsSection({ me }: { me: Me }) {
   const intl = useIntl();
@@ -1021,7 +1122,12 @@ function BackupsSection({ me }: { me: Me }) {
         </p>
         {me.user.isOwner ? (
           <div>
-            <a href={BACKUP_DOWNLOAD_URL} download className={primaryButtonClass}>
+            <a
+              href={BACKUP_DOWNLOAD_URL}
+              download
+              onClick={(event) => downloadWithPassword(event, BACKUP_DOWNLOAD_URL)}
+              className={primaryButtonClass}
+            >
               <Icon name="download" className="size-4.5" />
               <FormattedMessage id="backups.download.button" />
             </a>
@@ -1122,6 +1228,9 @@ function BackupsSection({ me }: { me: Me }) {
                       <a
                         href={copyDownloadUrl(snapshot.id)}
                         download
+                        onClick={(event) =>
+                          downloadWithPassword(event, copyDownloadUrl(snapshot.id))
+                        }
                         aria-label={intl.formatMessage(
                           { id: "backups.copies.downloadNamed" },
                           { date: when },
@@ -1152,6 +1261,7 @@ function BackupsSection({ me }: { me: Me }) {
 
       {me.user.isOwner && <RestoreFile onChoose={(file) => setRestoring({ file })} />}
       {restoring && <RestoreDialog source={restoring} onClose={() => setRestoring(null)} />}
+      <ContentSection />
     </div>
   );
 }
@@ -1396,33 +1506,43 @@ function SettingsScreen({ me, section }: { me: Me; section: Section }) {
       me={me}
       screen="settings"
       title={intl.formatMessage({ id: `settings.${section}` })}
+      intro={<FormattedMessage id={`settings.${section}.intro`} />}
+      sections={
+        // Where there isn't room beside, they're a strip under the heading: in two even rows,
+        // or on a phone in as many as it takes, each filled from edge to edge.
+        <nav aria-label={intl.formatMessage({ id: "settings.sections" })}>
+          <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-2xl bg-sunken p-1 max-sm:w-full sm:max-xl:grid sm:max-xl:grid-cols-[repeat(4,auto)] xl:w-full xl:flex-col xl:flex-nowrap xl:bg-transparent xl:p-0">
+            {SECTIONS.map((name) => (
+              <li key={name} className="max-sm:grow">
+                <Link
+                  href={`/settings/${name}`}
+                  aria-current={name === section ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 focus-visible:outline-3 focus-visible:outline-brand max-xl:justify-center max-xl:text-center ${
+                    name === section
+                      ? "bg-surface font-semibold shadow-xs ring-1 ring-line"
+                      : "font-medium text-muted hover:text-ink xl:hover:bg-ink/5"
+                  }`}
+                >
+                  <Icon
+                    name={SECTION_ICONS[name]}
+                    className={`size-5 max-xl:hidden ${name === section ? "text-brand" : ""}`}
+                  />
+                  <FormattedMessage id={`settings.${name}`} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      }
     >
-      <nav aria-label={intl.formatMessage({ id: "settings.sections" })} className="mt-5">
-        <ul className="flex w-fit max-w-full flex-wrap gap-1 rounded-2xl bg-sunken p-1">
-          {SECTIONS.map((name) => (
-            <li key={name}>
-              <Link
-                href={`/settings/${name}`}
-                aria-current={name === section ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-xl px-4 focus-visible:outline-3 focus-visible:outline-brand ${
-                  name === section
-                    ? "bg-surface font-semibold shadow-xs ring-1 ring-line"
-                    : "font-medium text-muted hover:text-ink"
-                }`}
-              >
-                <FormattedMessage id={`settings.${name}`} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="mt-5">
+      <div className="mt-6">
         {section === "general" && <GeneralSection me={me} />}
         {section === "business" && <BusinessSection />}
         {section === "search" && <SearchSection />}
         {section === "stats" && <StatsSection />}
         {section === "advanced" && <AdvancedSection />}
         {section === "backups" && <BackupsSection me={me} />}
+        {section === "health" && <SiteHealthSection me={me} />}
       </div>
     </AdminLayout>
   );

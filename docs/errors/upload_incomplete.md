@@ -4,7 +4,7 @@
 
 ## What happened
 
-A backup is sent in parts, and some are missing.
+A backup, or a file of your content, is sent in parts, and some are missing.
 
 ## What to do
 

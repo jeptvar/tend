@@ -6,7 +6,7 @@ Tend is an easy, fast CMS for a small website that you own. These pages say how 
 
 ## Start here
 
-- [Get started](get-started.md): on your computer, on Railway, or on a server of your own.
+- [Get started](get-started.md): on your computer, on Railway or Render, or on a server of your own.
 - [Where can Tend run?](where-can-tend-run.md)
 - [Install Node.js](install-node.md), which Tend needs on your computer.
 - [What it costs](costs.md)
@@ -15,9 +15,10 @@ Tend is an easy, fast CMS for a small website that you own. These pages say how 
 
 - [Write and publish](writing.md): posts, pages, photos, the Trash and earlier versions.
 - [How your site looks](your-site.md): design, the site menu, business details, and who can see it.
-- [People](people.md): letting others in, and what each of them can do.
+- [People](people.md): letting others in, what each of them can do, and where you're signed in.
 - [Locked out](locked-out.md)
 - [Back up and restore](backups.md)
+- [Site Health](site-health.md): how your site and its server are doing, and what to fix.
 - [Visitor stats](visitor-stats.md): counting visitors without cookies.
 - [Privacy](privacy.md): what Tend keeps about visitors and the people who sign in.
 
@@ -25,6 +26,7 @@ Tend is an easy, fast CMS for a small website that you own. These pages say how 
 
 - [Move your site online](move-your-site.md), or to another host.
 - [Railway](railway.md), with no commands to type.
+- [Render](render.md), with no commands to type either, and a bare domain at any company.
 - [A server of your own](own-server.md), with Docker.
 - [Connect your domain](connect-your-domain.md)
 - [Update Tend](updates.md)
@@ -42,7 +44,7 @@ Tend is an easy, fast CMS for a small website that you own. These pages say how 
 ## When something goes wrong
 
 - [Error messages](errors/README.md), one page for each.
-- In the admin, **Help** has short answers, and says how Tend is doing.
+- In the admin, **Help** has short answers, and **Settings**, then **Site Health**, says how your site and its server are doing.
 - `tendcms doctor` checks what Tend needs to run where it is, and says how to fix what's wrong.
 
 ## About these pages

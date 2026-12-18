@@ -10,6 +10,8 @@
       </ul>
       {% endif %}
     </div>
+    {%- comment %}The footer's own links, or until it has some, the pages the menu at the top has.{% endcomment %}
+    {% if menus.footer.size > 0 %}{% menu "footer" %}{% else %}{% render "menu", name: "footer", items: menus.main, request: request %}{% endif %}
     {% if business.address_lines.size > 0 or business.phone or business.email %}
     <div class="t-footer-business">
       <p class="t-footer-title">{{ "contact" | t }}</p>
@@ -26,7 +28,6 @@
       {% if business.hours_note %}<p>{{ business.hours_note }}</p>{% endif %}
     </div>
     {% endif %}
-    {% menu "footer" %}
     <p class="t-footer-text">{% if site.footer_text %}{{ site.footer_text }}{% else %}© {{ site.name }}{% endif %}</p>
   </div>
 </footer>

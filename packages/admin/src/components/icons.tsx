@@ -102,6 +102,12 @@ const DRAWINGS = {
   ),
   intro: <path d="M4 5h16v14H4zM7.5 10h7M7.5 13.5h4.5" />,
   pictureText: <path d="M4 6h8v12H4zM15 8h5M15 12h5M15 16h3" />,
+  section: <path d="M4 5h16v5.5H4zM4 13.5h16V19H4z" />,
+  columns: <path d="M3.5 6H9v12H3.5zM15 6h5.5v12H15zM9 6h6v12H9" />,
+  numbers: <path d="M9.5 5 7.5 19M16.5 5l-2 14M5 9.5h14.5M4.5 14.5H19" />,
+  nextStep: <path d="M4 8h16v8H4zM8.5 12h6.5M12.5 9.8l2.5 2.2-2.5 2.2" />,
+  alignLeft: <path d="M4 6h16M4 12h10M4 18h13" />,
+  alignCenter: <path d="M4 6h16M7 12h10M5.5 18h13" />,
   contact: (
     <>
       <path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z" />
@@ -127,6 +133,12 @@ const DRAWINGS = {
     </>
   ),
   lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
+  key: (
+    <>
+      <circle cx="8" cy="12" r="3.5" />
+      <path d="M11.5 12H20M17 12v3M20 12v2.5" />
+    </>
+  ),
   download: <path d="M12 4.5v11M7.5 11 12 15.5l4.5-4.5M5 19.5h14" />,
   up: <path d="m6 15 6-6 6 6" />,
   warning: <path d="M12 4 3 19.5h18ZM12 10v4.5M12 17h.01" />,
@@ -135,6 +147,14 @@ const DRAWINGS = {
       <circle cx="10.5" cy="10.5" r="5.5" />
       <path d="m15 15 4.5 4.5" />
     </>
+  ),
+  store: (
+    <path d="M5 11.5V19h14v-7.5M3.5 9.5 5.3 5h13.4l1.8 4.5a2.8 2.8 0 0 1-5.6 0 2.9 2.9 0 0 1-5.8 0 2.8 2.8 0 0 1-5.6 0ZM10 19v-4h4v4" />
+  ),
+  chart: <path d="M4 19.5h16M7.5 16v-4M12 16V6.5M16.5 16V9.5" />,
+  archive: <path d="M4 5.5h16v4H4zM5.5 9.5V19h13V9.5M10 13.5h4" />,
+  heart: (
+    <path d="M12 19.5s-7.5-4.4-7.5-9.7A4 4 0 0 1 12 7.6a4 4 0 0 1 7.5 2.2c0 5.3-7.5 9.7-7.5 9.7Z" />
   ),
 } satisfies Record<string, ReactNode>;
 

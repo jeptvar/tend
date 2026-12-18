@@ -62,7 +62,9 @@ describe("every address on tendcms.dev", () => {
   const asked = new Map<string, string>();
   for (const path of SOURCES) {
     const text = readFileSync(path, "utf8");
-    for (const [, page] of text.matchAll(/https:\/\/tendcms\.dev\/([a-z][a-z0-9/_-]*)/g)) {
+    for (const [, page] of text.matchAll(
+      /https:\/\/tendcms\.dev\/([a-z][a-z0-9/_-]*(?:\.json)?)/g,
+    )) {
       asked.set(page as string, name(path));
     }
     // The admin and the server each put the same start on.
@@ -83,6 +85,8 @@ describe("every address on tendcms.dev", () => {
   test.each([...asked].sort())("%s, in %s, has a page", (page) => {
     if (page === "docs" || page === "docs/") return;
     if (page === "errors") return;
+    // A file the site serves as it is in the repository, like releases.json.
+    if (page.endsWith(".json")) return expect(existsSync(join(REPO, page))).toBe(true);
     const [folder, rest] = page.split(/\/(.*)/);
     // error-docs.test.ts looks at each of these.
     if (folder === "errors")

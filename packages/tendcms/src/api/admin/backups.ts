@@ -22,7 +22,7 @@ export interface BackupRouteOptions extends AdminOptions {
 /** Settings → Backups: download the whole site, see the copies kept here, and the disk. */
 export function registerBackupRoutes(routing: Routing, options: BackupRouteOptions): void {
   const { orm } = options;
-  const { now, route } = routing;
+  const { now, route, routeWithPassword } = routing;
 
   function folders() {
     const { backupsDir, uploadsDir, secretKey } = options;
@@ -77,8 +77,11 @@ export function registerBackupRoutes(routing: Routing, options: BackupRouteOptio
     return c.json(await backupsJson(), 201);
   });
 
+  // A backup holds the site's sign-in secrets, so taking one away asks for the password again,
+  // unless it was typed on this device in the last 10 minutes (sudo mode, PLAN.md §12).
+
   // The ID comes from the list, never a path: only a copy that's in it is sent.
-  route("get", "/backups/:bid/download", "backup:download", async (c) => {
+  routeWithPassword("get", "/backups/:bid/download", "backup:download", async (c) => {
     refuseForeign(c);
     const { backupsDir } = folders();
     const copy = listSnapshots(backupsDir).find(({ id }) => id === c.req.param("bid"));
@@ -99,7 +102,7 @@ export function registerBackupRoutes(routing: Routing, options: BackupRouteOptio
     });
   });
 
-  route("get", "/backups/download", "backup:download", async (c, user) => {
+  routeWithPassword("get", "/backups/download", "backup:download", async (c, user) => {
     refuseForeign(c);
     const { backupsDir, uploadsDir, secretKey } = folders();
     const site = (await getSetting(orm, "site"))?.name ?? "Tend";

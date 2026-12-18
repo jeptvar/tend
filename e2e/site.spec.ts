@@ -599,6 +599,43 @@ test.describe("settings", () => {
     const mine = await page.context().newPage();
     expect((await mine.goto(`${signedIn.base}/contact`))?.status()).toBe(200);
   });
+
+  test("a password lets in whoever has it, at the address they were going to", async ({
+    page,
+    signedIn,
+    browser,
+  }) => {
+    await page.goto(`${signedIn.base}/admin/settings/general`);
+    await page.getByRole("radio", { name: /Anyone with the password/ }).check();
+    const save = page.getByRole("button", { name: "Save", exact: true }).nth(1);
+    await save.click();
+    await expect(page.getByText("Type the password visitors will need.")).toBeVisible();
+    await page.getByLabel("Password for visitors").fill("bread-and-butter");
+    await save.click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    // Never kept on the screen: there's a field for a new one, empty.
+    await expect(page.getByLabel("New password for visitors")).toHaveValue("");
+
+    const stranger = await (await browser.newContext()).newPage();
+    const reply = await stranger.goto(`${signedIn.base}/contact`);
+    expect(reply?.status()).toBe(401);
+    await expect(stranger.getByText("This site needs a password.")).toBeVisible();
+    const password = stranger.getByLabel("Password");
+    await password.fill("bread-and-jam");
+    await stranger.getByRole("button", { name: "Open the site" }).click();
+    await expect(stranger.getByRole("alert")).toHaveText(/That password isn.t right/);
+    await expect(password).toBeFocused();
+    await password.fill("bread-and-butter");
+    await stranger.getByRole("button", { name: "Open the site" }).click();
+    await expect(stranger).toHaveURL(`${signedIn.base}/contact`);
+    await expect(stranger.getByRole("heading", { level: 1, name: "Contact" })).toBeVisible();
+    // A new password asks again.
+    await page.getByLabel("New password for visitors").fill("bread-and-honey");
+    await save.click();
+    await expect(page.getByText("Password changed.", { exact: false })).toBeVisible();
+    await stranger.reload();
+    await expect(stranger.getByText("This site needs a password.")).toBeVisible();
+  });
 });
 
 test.describe("fixes from review", () => {

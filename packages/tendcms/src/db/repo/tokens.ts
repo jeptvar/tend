@@ -6,7 +6,8 @@ import { tokens, users } from "../schema.ts";
 import type { User } from "./users.ts";
 
 // Invites, reset links and recovery codes (PLAN.md §12). Each works once. A link carries a
-// random token, and only its SHA-256 is kept. A recovery code is short enough to type, so
+// random token, and only its SHA-256 is kept. A preview link is the one kind that works as
+// often as it's opened, until it's out of date or taken back. A recovery code is short enough to type, so
 // it's kept as an HMAC with the site's key: a copy of the database alone can't test guesses.
 
 export type Token = typeof tokens.$inferSelect;
@@ -15,6 +16,8 @@ export type Role = User["role"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** An invite link works for a week (J5). */
 export const INVITE_MS = 7 * DAY_MS;
+/** A link to a preview works for a week (PLAN.md v0.3). */
+export const PREVIEW_LINK_MS = 7 * DAY_MS;
 /** A reset link someone sends works for a day. */
 export const RESET_LINK_MS = DAY_MS;
 /** After a recovery code, the new password has to be chosen within half an hour. */
@@ -115,6 +118,46 @@ export function createInvite(
   return { token, invite };
 }
 
+/**
+ * A link anyone can open to see a post or page as it is, before it's on the site. It isn't
+ * used up by opening it.
+ */
+export function createPreviewLink(
+  orm: Orm,
+  input: { entryId: string; createdBy: string; now: number },
+): { token: string; link: Token } {
+  const { token, id } = newLinkToken();
+  const link = orm
+    .insert(tokens)
+    .values({
+      id,
+      kind: "preview",
+      entryId: input.entryId,
+      createdBy: input.createdBy,
+      createdAt: input.now,
+      expiresAt: input.now + PREVIEW_LINK_MS,
+    })
+    .returning()
+    .get();
+  return { token, link };
+}
+
+export interface PreviewLink extends Token {
+  madeBy: string | null;
+}
+
+/** The links to a post or page that still work, newest first. */
+export function previewLinks(orm: Orm, entryId: string, now: number): PreviewLink[] {
+  return orm
+    .select({ token: tokens, madeBy: users.name })
+    .from(tokens)
+    .leftJoin(users, eq(tokens.createdBy, users.id))
+    .where(and(eq(tokens.kind, "preview"), eq(tokens.entryId, entryId), usable(now)))
+    .orderBy(desc(tokens.createdAt))
+    .all()
+    .map((row) => ({ ...row.token, madeBy: row.madeBy }));
+}
+
 export interface PendingInvite extends Token {
   invitedBy: string | null;
 }
@@ -133,6 +176,15 @@ export function pendingInvites(orm: Orm, now: number): PendingInvite[] {
 
 export function revokeToken(orm: Orm, id: string, now: number): void {
   orm.update(tokens).set({ revokedAt: now }).where(eq(tokens.id, id)).run();
+}
+
+/** Ends a preview link, if this is one. Asking twice changes nothing. */
+export function revokePreviewLink(orm: Orm, id: string, now: number): void {
+  orm
+    .update(tokens)
+    .set({ revokedAt: now })
+    .where(and(eq(tokens.id, id), eq(tokens.kind, "preview"), isNull(tokens.revokedAt)))
+    .run();
 }
 
 /**

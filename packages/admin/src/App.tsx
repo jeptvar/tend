@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Route, Router, Switch } from "wouter";
 import { Loading } from "./components/AuthLayout.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
+import { PasswordAgain } from "./components/PasswordAgain.tsx";
 import { Toaster } from "./components/Toast.tsx";
 import { SetupProvider } from "./lib/setup-state.tsx";
 import { AcceptInvite, Recover, ResetPassword } from "./routes/Access.tsx";
@@ -12,7 +13,7 @@ import { Help } from "./routes/Help.tsx";
 import { ForgotPassword, Login } from "./routes/Login.tsx";
 import { MediaLibrary } from "./routes/Media.tsx";
 import { NotFound } from "./routes/NotFound.tsx";
-import { ConnectDomain, PutOnline } from "./routes/Online.tsx";
+import { PutOnline } from "./routes/Online.tsx";
 import { Overview } from "./routes/Overview.tsx";
 import { People } from "./routes/People.tsx";
 import { SettingsPage } from "./routes/Settings.tsx";
@@ -32,6 +33,10 @@ const PostEditor = lazy(() =>
 );
 const PageEditor = lazy(() =>
   import("./routes/Editor.tsx").then((module) => ({ default: module.PageEditor })),
+);
+// A domain is connected once in a site's life, so its screen waits until it's opened too.
+const ConnectDomain = lazy(() =>
+  import("./routes/Domain.tsx").then((module) => ({ default: module.ConnectDomain })),
 );
 
 export function App() {
@@ -72,6 +77,7 @@ export function App() {
           </Suspense>
         </ErrorBoundary>
         <Toaster />
+        <PasswordAgain />
       </SetupProvider>
     </Router>
   );

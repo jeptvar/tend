@@ -302,7 +302,7 @@ test.describe("leaving with a choice still to make", () => {
       timeout: 6000,
     });
     await postsLink(page).click();
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
     await page.waitForTimeout(500);
     await expect(page.getByRole("button", { name: "Publish now" })).toHaveCount(0);
   });
@@ -565,6 +565,57 @@ test.describe("reviewing and restoring", () => {
       }
     }
     throw new Error("Restore this version wasn't reached within three presses of Tab");
+  });
+});
+
+test.describe("comparing versions", () => {
+  test("History says what Restore would bring back and take out, word by word", async ({
+    page,
+    signedIn,
+  }) => {
+    const post = await createEntry(page, signedIn, {
+      title: "Our bread",
+      body: "We bake every day.",
+      publish: true,
+    });
+    await patch(page, signedIn, post.id, post.rev, {
+      title: "Our rolls",
+      doc: doc(paragraph("We bake every morning."), paragraph("Closed on Mondays")),
+    });
+    await openPost(page, signedIn, post.id);
+    await openHistory(page);
+    const history = page.getByRole("dialog", { name: "History" });
+    await history.getByRole("button", { name: /On your site/ }).click();
+    await history.getByRole("button", { name: "What's different" }).click();
+    const different = history.getByRole("region", {
+      name: "What's different from what's in the editor now",
+    });
+    // From what's in the editor now to the version: what Restore would do.
+    await expect(different.locator("ins", { hasText: "bread" })).toBeVisible();
+    await expect(different.locator("del", { hasText: "rolls" })).toBeVisible();
+    await expect(different.locator("ins", { hasText: "day." })).toBeVisible();
+    await expect(different.locator("del", { hasText: "morning." })).toBeVisible();
+    await expect(different.locator("del", { hasText: "Closed on Mondays" })).toBeVisible();
+    // In words as well as by colour and line.
+    await expect(different.locator("del").first()).toContainText("taken out:");
+    await expect(different.locator("ins").first()).toContainText("brought back:");
+
+    await history.getByRole("button", { name: "How it looks" }).click();
+    await expect(page.frameLocator("iframe").getByRole("heading", { level: 1 })).toHaveText(
+      "Our bread",
+    );
+  });
+
+  test("History says when a version is what's in the editor now", async ({ page, signedIn }) => {
+    const post = await createEntry(page, signedIn, { title: "T", body: "Words", publish: true });
+    await openPost(page, signedIn, post.id);
+    await openHistory(page);
+    const history = page.getByRole("dialog", { name: "History" });
+    await history.getByRole("button", { name: /On your site/ }).click();
+    await history.getByRole("button", { name: "What's different" }).click();
+    await expect(
+      history.getByText("This version is the same as what's in the editor now."),
+    ).toBeVisible();
   });
 });
 
@@ -896,7 +947,20 @@ test.describe("lists", () => {
     await page.goto(`${signedIn.base}/admin/posts`);
     await expect(page.getByRole("link", { name: "Post 100" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Post 000" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Show more" }).click();
+    const more = page.getByRole("button", { name: "Show more" });
+    // It stays where it comes into view. Rows out of sight were once drawn only as they came
+    // into it, in a space a guess high, so the button jumped as the last ones were drawn.
+    const placesSeen = await more.evaluate(async (button) => {
+      button.scrollIntoView({ block: "end" });
+      const tops = [button.getBoundingClientRect().top];
+      for (let frame = 0; frame < 10; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        tops.push(button.getBoundingClientRect().top);
+      }
+      return new Set(tops.map(Math.round)).size;
+    });
+    expect(placesSeen).toBe(1);
+    await more.click();
     await expect(page.getByRole("link", { name: "Post 000" })).toBeVisible();
   });
 
@@ -913,7 +977,7 @@ test.describe("lists", () => {
     await page.keyboard.press("Enter");
     // Once the row has actually gone, focus is on the one that took its place.
     await expect(page.locator("[data-entry-row]")).toHaveCount(29);
-    await expect(page.getByRole("heading", { name: "Posts" })).not.toBeFocused();
+    await expect(page.getByRole("heading", { name: "Posts", level: 1 })).not.toBeFocused();
     expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Restore");
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
   });

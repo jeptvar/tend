@@ -3,6 +3,7 @@ import {
   clickInto,
   createEntry,
   expect,
+  OWNER,
   openSettings,
   photo,
   readEntry,
@@ -46,6 +47,85 @@ async function describedPhoto(page: Page, site: Site, name: string, color?: stri
   const picture = await upload(page, site, await photo(page, 1200, 800, color), `${name}.jpg`);
   await page.request.patch(`${site.base}/api/admin/media/${picture.id}`, { data: { alt: name } });
   return picture;
+}
+
+/** A drawing on nothing, as a logo is: a disc with clear corners, marked as decoration. */
+async function logo(page: Page, site: Site, name: string) {
+  if (page.url() === "about:blank") await page.goto("data:text/html,<title>x</title>");
+  const base64 = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 400 });
+    const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+    context.fillStyle = "#1f6f4a";
+    context.beginPath();
+    context.arc(200, 200, 180, 0, Math.PI * 2);
+    context.fill();
+    return canvas.toDataURL("image/png").split(",")[1] as string;
+  });
+  const picture = await upload(page, site, Buffer.from(base64, "base64"), `${name}.png`);
+  await page.request.patch(`${site.base}/api/admin/media/${picture.id}`, {
+    data: { decorative: true },
+  });
+  return picture;
+}
+
+/** Sets a site up with nothing on it but its homepage: no posts, and nothing in Media. */
+async function startBlank(page: Page, site: Site): Promise<void> {
+  const reply = await page.request.post(`${site.base}/api/auth/setup`, {
+    data: {
+      code: site.code,
+      site: { name: "Rise Bakery", tagline: "", locale: "en", timezone: "UTC" },
+      owner: OWNER,
+      starter: "blank",
+    },
+  });
+  expect(reply.status()).toBe(201);
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const boxes = (all: Locator): Promise<Box[]> =>
+  all.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x: Math.round(x), y: Math.round(y), width, height };
+    }),
+  );
+
+/** The boxes that share a top, as rows from the top down. */
+function inRows(all: Box[]): Box[][] {
+  const rows = new Map<number, Box[]>();
+  for (const box of all) rows.set(box.y, [...(rows.get(box.y) ?? []), box]);
+  return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+}
+
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** A phone's page has 16 px each side, and a strip of tabs 4 px inside its own edge. */
+const PHONE_EDGE = 16 + 4;
+
+/**
+ * That these take more than one row of a phone this wide, each row filled from one edge to
+ * the other, with every one of them big enough to press and nothing scrolling sideways.
+ */
+async function expectFilledRows(page: Page, parts: Locator, width: number): Promise<void> {
+  const where = `${new URL(page.url()).pathname} at ${width} px`;
+  await expect(parts.first(), where).toBeVisible();
+  const rows = inRows(await boxes(parts));
+  expect(rows.length, where).toBeGreaterThan(1);
+  for (const row of rows) {
+    const first = row[0] as Box;
+    const last = row.at(-1) as Box;
+    expect(first.x, where).toBeLessThanOrEqual(PHONE_EDGE + 1);
+    expect(last.x + last.width, where).toBeGreaterThanOrEqual(width - PHONE_EDGE - 1);
+    for (const box of row) expect(box.height, where).toBeGreaterThanOrEqual(44);
+  }
+  expect(await sideways(page), where).toBeLessThanOrEqual(0);
 }
 
 test.describe("what's being written", () => {
@@ -177,8 +257,12 @@ test.describe("what's being written", () => {
       },
     });
     await page.goto(`${signedIn.base}/admin/pages/${entry.id}`);
-    const layout = page.getByLabel("Layout");
-    await expect(layout.locator("option")).toHaveText(["Standard", "Tall"]);
+    const layout = page.getByRole("radiogroup", { name: "Layout" });
+    const layouts = () =>
+      layout
+        .getByRole("radio")
+        .evaluateAll((all) => all.map((each) => each.getAttribute("aria-label")));
+    await expect.poll(layouts).toEqual(["Standard", "Tall"]);
     await page.getByRole("button", { name: "Add a photo" }).click();
     await page
       .getByRole("dialog", { name: "Add an image" })
@@ -187,10 +271,7 @@ test.describe("what's being written", () => {
     await expect(body(page)).toBeFocused();
     const image = body(page).locator("img").first();
     await expect(image).toHaveAttribute("alt", "Loaves");
-    await expect(layout.locator("option")).toHaveText([
-      "Photo beside the words",
-      "Photo behind the words",
-    ]);
+    await expect.poll(layouts).toEqual(["Photo beside the words", "Photo behind the words"]);
     await expect(page.getByRole("button", { name: "Add a photo" })).toHaveCount(0);
 
     const words = body(page).locator("h2");
@@ -200,7 +281,7 @@ test.describe("what's being written", () => {
     expect((await box(words)).x + (await box(words)).width).toBeLessThanOrEqual(
       (await box(image)).x,
     );
-    await layout.selectOption("Photo behind the words");
+    await layout.getByRole("radio", { name: "Photo behind the words" }).check();
     await expect
       .poll(async () => {
         const [inner, outer] = [await box(words), await box(image)];
@@ -442,6 +523,8 @@ test.describe("the rest of the admin", () => {
     await expect(fonts).toHaveCSS("opacity", "1");
     expect((await fonts.boundingBox())?.width).toBeLessThan(30);
 
+    // A list has its parts once there's something in it.
+    await createEntry(page, signedIn, { title: "Rye" });
     await page.goto(`${signedIn.base}/admin/posts`);
     expect(await border(page.getByRole("button", { name: /^All/ }))).toBe("3px");
     expect(await border(page.getByRole("button", { name: /^Drafts/ }))).toBe("0px");
@@ -468,5 +551,327 @@ test.describe("the rest of the admin", () => {
     await page.reload();
     await expect(sample("friendly")).toHaveCSS("font-family", /^Nunito/);
     await expect(sample("clean")).toHaveCSS("font-family", /system-ui/);
+  });
+});
+
+test.describe("a list with nothing in it", () => {
+  test("says what goes there and starts the first one, with no parts to choose between", async ({
+    page,
+    site,
+  }) => {
+    await startBlank(page, site);
+    await page.goto(`${site.base}/admin/posts`);
+    await expect(page.getByRole("heading", { name: "No posts yet", level: 2 })).toBeVisible();
+    await expect(page.getByText("What's new: each post has a date")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^All/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Write your first post" }).click();
+    await expect(title(page)).toBeFocused();
+    expect(page.url()).toContain("/admin/posts/");
+
+    await page.goto(`${site.base}/admin/media`);
+    await expect(
+      page.getByRole("heading", { name: "No photos or files yet", level: 2 }),
+    ).toBeVisible();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose files" }).click();
+    await (await chooser).setFiles({
+      name: "counter.jpg",
+      mimeType: "image/jpeg",
+      buffer: await photo(page, 900, 600),
+    });
+    await expect(page.getByText("Uploaded counter.jpg.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: /counter\.jpg/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No photos or files yet" })).toHaveCount(0);
+  });
+
+  test("keeps the way out of a Trash that was all there was, and says how long it keeps things", async ({
+    page,
+    signedIn,
+  }) => {
+    const gone = await createEntry(page, signedIn, { title: "Gone" });
+    await page.request.post(`${signedIn.base}/api/admin/entries/${gone.id}/trash`, { data: {} });
+    await page.goto(`${signedIn.base}/admin/posts`);
+    // Nothing to show, but something in the Trash, so there are parts to get to it by.
+    await expect(page.getByRole("heading", { name: "No posts yet" })).toBeVisible();
+    await page.getByRole("button", { name: "Trash 1" }).click();
+    await page.getByRole("button", { name: "Delete forever" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
+    await expect(page.getByText("Nothing in the Trash.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("What you delete waits here for 30 days, in case you want it back."),
+    ).toBeVisible();
+    // Still in the Trash, so still with a way back.
+    await page.getByRole("button", { name: "All 0" }).click();
+    await expect(page.getByRole("heading", { name: "No posts yet" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^All/ })).toHaveCount(0);
+
+    await page.goto(`${signedIn.base}/admin/media`);
+    await page.getByRole("button", { name: "Trash", exact: true }).click();
+    await expect(page.getByText("Nothing in the Trash.", { exact: true })).toBeVisible();
+    await expect(page.getByText("What you delete waits here for 30 days")).toBeVisible();
+  });
+
+  test("says so in words in each of its parts, the one for review too", async ({
+    page,
+    signedIn,
+  }) => {
+    await createEntry(page, signedIn, { title: "Rye", publish: true });
+    for (const [show, words] of [
+      ["drafts", "No drafts."],
+      ["scheduled", "Nothing's scheduled."],
+      ["review", "Nothing's waiting for review."],
+      ["trash", "Nothing in the Trash."],
+    ] as const) {
+      await page.goto(`${signedIn.base}/admin/posts?show=${show}`);
+      await expect(page.getByText(words, { exact: true }), show).toBeVisible();
+    }
+  });
+
+  test("a search that found nothing is cleared from where it says so", async ({
+    page,
+    signedIn,
+  }) => {
+    for (let each = 1; each <= 10; each++) {
+      await createEntry(page, signedIn, { title: `Loaf ${each}` });
+    }
+    await page.goto(`${signedIn.base}/admin/posts`);
+    const search = page.getByRole("searchbox", { name: "Search posts by title" });
+    await search.fill("croissant");
+    await expect(page.getByText("Nothing here has “croissant” in its title.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear the search" }).click();
+    await expect(page.locator("[data-entry-row]")).toHaveCount(10);
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+
+    await page.goto(`${signedIn.base}/admin/media`);
+    const inMedia = page.getByRole("searchbox", { name: "Search by name or description" });
+    await inMedia.fill("croissant");
+    await expect(page.getByText("Nothing matches that.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear the search" }).click();
+    await expect(page.getByRole("button", { name: /table\.jpg/ })).toBeVisible();
+    await expect(inMedia).toHaveValue("");
+    await expect(inMedia).toBeFocused();
+  });
+});
+
+test.describe("on a phone, a list's tabs", () => {
+  test("fill every row they take, are big enough to press, and nothing scrolls sideways", async ({
+    page,
+    signedIn,
+  }) => {
+    await createEntry(page, signedIn, { title: "Rye" });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${signedIn.base}/admin/posts`);
+      const tabs = page.getByRole("button", {
+        name: /^(All|Drafts|Scheduled|Published|Trash) \d/,
+      });
+      await expect(tabs).toHaveCount(5);
+      await expectFilledRows(page, tabs, width);
+    }
+  });
+});
+
+test.describe("Settings", () => {
+  const NAMES = [
+    "General",
+    "Business details",
+    "Search & social",
+    "Visitor stats",
+    "Advanced",
+    "Backups",
+    "Site Health",
+  ];
+
+  test("has its parts down the side of a wide window, where they stay in sight", async ({
+    page,
+    signedIn,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.goto(`${signedIn.base}/admin/settings/backups`);
+    const parts = page.getByRole("navigation", { name: "Settings sections" });
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("Backups");
+    await expect(
+      page.getByText("Copies of your site, to keep somewhere safe and to go back to."),
+    ).toBeVisible();
+    await expect(parts.getByRole("link")).toHaveText(NAMES);
+    await expect(parts.getByRole("link", { name: "Backups" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    // One under another, left of the heading and of everything under it.
+    const links = await boxes(parts.getByRole("link"));
+    expect(inRows(links)).toHaveLength(NAMES.length);
+    const top = (await heading.boundingBox()) as Box;
+    for (const link of links) expect(link.x + link.width).toBeLessThanOrEqual(top.x);
+    const form = (await page
+      .getByRole("heading", { name: "Download a backup" })
+      .boundingBox()) as Box;
+    expect(form.x).toBeGreaterThan(top.x);
+
+    // Further down a long page, they're still there to press.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    await expect(parts.getByRole("link", { name: "General" })).toBeInViewport({ ratio: 1 });
+    await parts.getByRole("link", { name: "Site Health" }).click();
+    await expect(heading).toHaveText("Site Health");
+    await expect(parts.getByRole("link", { name: "Site Health" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  test("has them under the heading in two even rows where there isn't room beside", async ({
+    page,
+    signedIn,
+  }) => {
+    for (const width of [1100, 800]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      const parts = page.getByRole("navigation", { name: "Settings sections" });
+      const heading = (await page.getByRole("heading", { level: 1 }).boundingBox()) as Box;
+      const rows = inRows(await boxes(parts.getByRole("link")));
+      expect(
+        rows.map((row) => row.length),
+        `${width} px`,
+      ).toEqual([4, 3]);
+      expect((rows[0] as Box[])[0]?.y, `${width} px`).toBeGreaterThanOrEqual(
+        heading.y + heading.height,
+      );
+      expect(await sideways(page), `${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("has them in as many rows as a phone needs, each filled from edge to edge", async ({
+    page,
+    signedIn,
+  }) => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      const parts = page.getByRole("navigation", { name: "Settings sections" }).getByRole("link");
+      await expect(parts).toHaveCount(NAMES.length);
+      await expectFilledRows(page, parts, width);
+    }
+  });
+
+  test("shows the four ways a site can be seen two by two only where each has room", async ({
+    page,
+    signedIn,
+  }) => {
+    const across = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${signedIn.base}/admin/settings/general`);
+      const ways = page.getByRole("group", { name: "Who can see your site" }).getByRole("radio");
+      await expect(ways).toHaveCount(4);
+      return new Set((await boxes(ways)).map((box) => box.x)).size;
+    };
+    expect(await across(1440)).toBe(2);
+    // The same form is narrower beside the list of parts, so they're one under another.
+    expect(await across(1280)).toBe(1);
+  });
+});
+
+test.describe("Media", () => {
+  test("shows a drawing whole, a photo around what matters in it, and what each is described as", async ({
+    page,
+    signedIn,
+  }) => {
+    await logo(page, signedIn, "Logo");
+    const loaves = await describedPhoto(page, signedIn, "Loaves");
+    await page.request.patch(`${signedIn.base}/api/admin/media/${loaves.id}`, {
+      data: { focalX: 0.2, focalY: 0.8 },
+    });
+    await upload(page, signedIn, await photo(page), "Plain.jpg");
+    await upload(
+      page,
+      signedIn,
+      Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+      "Prices.pdf",
+    );
+    await page.goto(`${signedIn.base}/admin/media`);
+    const card = (name: RegExp) => page.getByRole("button", { name });
+
+    // All of a logo, with squares behind it where it's see-through.
+    const drawn = card(/Logo\.png/).locator("img");
+    await expect(drawn).toHaveCSS("object-fit", "contain");
+    await expect(drawn).toHaveCSS("background-image", /conic-gradient/);
+    await expect(card(/Logo\.png/)).toContainText("Decorative");
+
+    // A photo fills its card, cut around the part that's set to stay in sight.
+    const taken = card(/Loaves\.jpg/).locator("img");
+    await expect(taken).toHaveCSS("object-fit", "cover");
+    await expect(taken).toHaveCSS("object-position", "20% 80%");
+    await expect(taken).toHaveCSS("background-image", "none");
+    await expect(card(/Loaves\.jpg/).getByText("Loaves", { exact: true })).toBeVisible();
+
+    await expect(card(/Plain\.jpg/)).toContainText("No description yet");
+    await expect(card(/Prices\.pdf/)).toContainText(/\d+ byte/);
+
+    // Its details close with the same sign as every other dialog.
+    await card(/Logo\.png/).click();
+    const details = page.getByRole("dialog", { name: "Logo.png" });
+    await expect(details.locator("img").first().locator("xpath=../..")).toHaveCSS(
+      "background-image",
+      /conic-gradient/,
+    );
+    await details.getByRole("button", { name: "Close" }).click();
+    await expect(details).toBeHidden();
+    await expect(card(/Logo\.png/)).toBeFocused();
+
+    // Where a logo is chosen, it's whole as well.
+    await page.goto(`${signedIn.base}/admin/design`);
+    await page.getByRole("group", { name: "Logo" }).getByRole("button", { name: "Choose" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose a picture: Logo" });
+    const offered = picker.getByRole("button", { name: /Logo\.png/ }).locator("img");
+    await expect(offered).toHaveCSS("object-fit", "contain");
+    await expect(picker.getByRole("button", { name: /Loaves/ }).locator("img")).toHaveCSS(
+      "object-position",
+      "20% 80%",
+    );
+  });
+});
+
+test.describe("People", () => {
+  test("has one boxed choice for each person, and the rest as words big enough to press", async ({
+    page,
+    browser,
+    signedIn,
+  }) => {
+    const invite = await (
+      await page.request.post(`${signedIn.base}/api/admin/people/invites`, {
+        data: { email: "ed@example.com", role: "editor" },
+      })
+    ).json();
+    // In a browser of their own, so the Owner stays signed in here.
+    const theirs = await browser.newContext();
+    const joined = await theirs.request.post(`${signedIn.base}/api/auth/invite/accept`, {
+      data: { token: invite.token, name: "Ed Ward", password: "harbor-violet-lantern-quiet-maple" },
+    });
+    expect(joined.status()).toBeLessThan(400);
+
+    await page.goto(`${signedIn.base}/admin/people`);
+    await expect(page.getByLabel("What Ed Ward can do")).toBeVisible();
+    for (const name of [
+      "Make a new-password link",
+      "Stop them signing in",
+      "Make them the Owner",
+      "Remove",
+    ]) {
+      const button = page.getByRole("button", { name, exact: true });
+      const box = (await button.boundingBox()) as Box;
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      await expect(button, name).toHaveCSS("border-top-width", "0px");
+    }
+    await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCSS(
+      "color",
+      "rgb(168, 50, 31)",
+    );
+    await expect(page.getByRole("button", { name: "Change", exact: true })).toHaveCSS(
+      "border-top-width",
+      "1px",
+    );
   });
 });

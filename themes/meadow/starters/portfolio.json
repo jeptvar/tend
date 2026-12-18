@@ -20,6 +20,13 @@
       "width": 2400,
       "height": 1350,
       "color": "#d8d8c8"
+    },
+    "coffee": {
+      "file": "coffee.jpg",
+      "alt": "A speckled cup and saucer beside a green plate",
+      "width": 1600,
+      "height": 1200,
+      "color": "#c8b898"
     }
   },
   "entries": [
@@ -111,7 +118,7 @@
             "content": [
               {
                 "type": "text",
-                "text": "Your work, a photo at a time. Give each one a caption: what it is, and what it's made of."
+                "text": "Your work, a photo at a time, each with a caption: what it is, and what it's made of. Photos one after another sit side by side, and a Wide one has a row of its own."
               }
             ]
           },
@@ -130,6 +137,10 @@
           {
             "type": "image",
             "attrs": { "mediaId": "{picture:leaves}", "caption": "White vase" }
+          },
+          {
+            "type": "image",
+            "attrs": { "mediaId": "{picture:coffee}", "caption": "Cup, saucer and plate" }
           }
         ]
       }
@@ -138,7 +149,37 @@
       "type": "page",
       "title": "About",
       "slug": "about",
-      "body": "Tell people who you are, how you started, and how you work. A photo of you, or of where you make things, helps too."
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "section",
+            "attrs": {
+              "kind": "pictureText",
+              "preset": "2",
+              "tone": "none",
+              "align": "left"
+            },
+            "content": [
+              { "type": "image", "attrs": { "mediaId": "{picture:table}" } },
+              {
+                "type": "heading",
+                "attrs": { "level": 2 },
+                "content": [{ "type": "text", "text": "Who makes it" }]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Tell people who you are, how you started, and how you work. A photo of you, or of where you make things, helps too."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "type": "page",

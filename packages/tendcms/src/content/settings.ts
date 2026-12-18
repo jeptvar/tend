@@ -99,7 +99,9 @@ export const businessSchema = z.object({
 export type BusinessSettings = z.output<typeof businessSchema>;
 
 export const visibilitySchema = z.object({
-  mode: z.enum(["public", "coming_soon", "private"], { error: "Choose who can see the site." }),
+  mode: z.enum(["public", "coming_soon", "private", "password"], {
+    error: "Choose who can see the site.",
+  }),
 });
 export type VisibilitySettings = z.output<typeof visibilitySchema>;
 
@@ -318,57 +320,66 @@ export async function writeSetting<K extends SettingKey>(
   orm: Orm,
   input: { key: K; value: SettingTypes[K]; userId: string | null; now: number },
 ): Promise<StoredSetting<SettingTypes[K]> & { saved: boolean }> {
-  const saved = orm.transaction(
-    (tx) => {
-      const current = tx.select().from(settings).where(eq(settings.key, input.key)).get();
-      if (current && JSON.stringify(current.value) === JSON.stringify(input.value)) return false;
-      // What it was before, for Undo. Null means it had never been set: undoing the first
-      // save goes back to the automatic menu, or the theme's own design.
-      tx.insert(settingsHistory)
-        .values({
-          id: uuidv7(input.now),
-          key: input.key,
-          value: current ? current.value : null,
-          createdAt: input.now,
-          userId: current?.updatedBy ?? null,
-        })
-        .run();
-      // Never more than a few over, since this runs on every save.
-      const old = tx
-        .select({ id: settingsHistory.id })
-        .from(settingsHistory)
-        .where(eq(settingsHistory.key, input.key))
-        .orderBy(desc(settingsHistory.createdAt), desc(settingsHistory.id))
-        .all()
-        .slice(HISTORY_KEPT);
-      if (old.length > 0) {
-        tx.delete(settingsHistory)
-          .where(
-            inArray(
-              settingsHistory.id,
-              old.map((row) => row.id),
-            ),
-          )
-          .run();
-      }
-      tx.insert(settings)
-        .values({
-          key: input.key,
-          value: input.value,
-          updatedAt: input.now,
-          updatedBy: input.userId,
-        })
-        .onConflictDoUpdate({
-          target: settings.key,
-          set: { value: input.value, updatedAt: input.now, updatedBy: input.userId },
-        })
-        .run();
-      return true;
-    },
-    { behavior: "immediate" },
-  );
+  const saved = orm.transaction((tx) => saveSettingIn(tx, input) !== null, {
+    behavior: "immediate",
+  });
   const stored = (await readSetting(orm, input.key)) as StoredSetting<SettingTypes[K]>;
   return { ...stored, saved };
+}
+
+/**
+ * writeSetting's part inside a transaction, for whatever saves a setting as part of a bigger
+ * change. The ID of the version kept for Undo, or null if it was the same already.
+ */
+export function saveSettingIn<K extends SettingKey>(
+  tx: Pick<Orm, "select" | "insert" | "delete">,
+  input: { key: K; value: SettingTypes[K]; userId: string | null; now: number },
+): string | null {
+  const current = tx.select().from(settings).where(eq(settings.key, input.key)).get();
+  if (current && JSON.stringify(current.value) === JSON.stringify(input.value)) return null;
+  // What it was before, for Undo. Null means it had never been set: undoing the first
+  // save goes back to the automatic menu, or the theme's own design.
+  const undoId = uuidv7(input.now);
+  tx.insert(settingsHistory)
+    .values({
+      id: undoId,
+      key: input.key,
+      value: current ? current.value : null,
+      createdAt: input.now,
+      userId: current?.updatedBy ?? null,
+    })
+    .run();
+  // Never more than a few over, since this runs on every save.
+  const old = tx
+    .select({ id: settingsHistory.id })
+    .from(settingsHistory)
+    .where(eq(settingsHistory.key, input.key))
+    .orderBy(desc(settingsHistory.createdAt), desc(settingsHistory.id))
+    .all()
+    .slice(HISTORY_KEPT);
+  if (old.length > 0) {
+    tx.delete(settingsHistory)
+      .where(
+        inArray(
+          settingsHistory.id,
+          old.map((row) => row.id),
+        ),
+      )
+      .run();
+  }
+  tx.insert(settings)
+    .values({
+      key: input.key,
+      value: input.value,
+      updatedAt: input.now,
+      updatedBy: input.userId,
+    })
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: { value: input.value, updatedAt: input.now, updatedBy: input.userId },
+    })
+    .run();
+  return undoId;
 }
 
 /**

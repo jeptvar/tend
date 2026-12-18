@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import {
   createEntry,
+  elsewhere,
   expect,
   GREETING,
   OWNER,
@@ -11,11 +12,6 @@ import {
 } from "./fixtures.ts";
 
 // Overview, finding your way around the admin, the lists, and going online (PLAN.md §6).
-
-/** Another name for this computer, which the admin doesn't count as it: as if it were online. */
-function elsewhere(site: Site): string {
-  return site.base.replace("//localhost:", "//rise.localhost:");
-}
 
 async function putSetting(page: Page, site: Site, name: string, data: object) {
   const reply = await page.request.put(`${site.base}/api/admin/settings/${name}`, { data });
@@ -126,9 +122,10 @@ test.describe("Overview", () => {
     await page.goto(`${signedIn.base}/admin/`);
     const activity = page.getByRole("region", { name: "Recent activity" });
     await expect(activity).toContainText(`${OWNER.name} published Opening day`);
-    const server = page.getByRole("region", { name: "Space and copies" });
+    const server = page.getByRole("region", { name: "This server" });
     await expect(server).toContainText("used on this server");
     await expect(server).toContainText("Tend hasn't saved a copy of your site yet.");
+    await expect(server).toContainText(/Site Health has .+ to fix/);
   });
 
   test("only says the site is live when anyone can see it (P15)", async ({ page, signedIn }) => {
@@ -181,6 +178,10 @@ test.describe("Overview", () => {
     await expect(page.getByText("see a Coming soon page")).toBeVisible();
     await expect(page.getByText(/is live/)).toHaveCount(0);
     await expect(menu.getByText("Coming soon page")).toBeVisible();
+    await pretend("password");
+    await expect(page.getByText("are asked for a password: only people who have it")).toBeVisible();
+    await expect(page.getByText(/is live/)).toHaveCount(0);
+    await expect(menu.getByText("Needs a password", { exact: true })).toBeVisible();
     await pretend("private");
     await expect(page.getByText("is private: only people signed in see it")).toBeVisible();
     await expect(page.getByText(/is live/)).toHaveCount(0);
@@ -214,13 +215,13 @@ test("says when pictures can't be added on this server, and who can do something
   await page.reload();
   await expect(notice).toContainText("PDFs can still be added");
   await page.goto(`${signedIn.base}/admin/`);
-  await notice.getByRole("link", { name: "Help says why, and what to do" }).click();
-  await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
+  await notice.getByRole("link", { name: "Site Health says why, and what to do" }).click();
+  await expect(page.getByRole("heading", { name: "Site Health", level: 1 })).toBeVisible();
 
   // A Writer can't put it right, so only Media tells them, and who to ask.
   await pretend("writer");
   await page.goto(`${signedIn.base}/admin/media`);
-  await expect(notice).toContainText("Ask an Admin of this site to look at Help.");
+  await expect(notice).toContainText("Ask an Admin of this site to look at Site Health.");
   await expect(notice.getByRole("link")).toHaveCount(0);
   await page.goto(`${signedIn.base}/admin/`);
   await expect(page.getByRole("heading", { name: GREETING, level: 1 })).toBeVisible();
@@ -273,13 +274,11 @@ test.describe("finding your way around", () => {
     await page.getByRole("link", { name: "Help", exact: true }).click();
     await page.getByText("Get something back").click();
     await expect(page.getByText("Anything moved to the Trash can be restored")).toBeVisible();
-    await page.getByText("How Tend is doing, and reporting a problem").click();
-    await expect(page.getByText(/^Tend 0\./)).toContainText("Node.js");
+    // How Tend is doing is in Site Health, for whoever can do something about it.
+    await page.getByText("If something isn't right with the site").click();
+    await page.getByRole("link", { name: "Go to Site Health" }).click();
+    await expect(page.getByRole("heading", { name: "Site Health", level: 1 })).toBeVisible();
     await expect(page.getByText(/Node\.js .* gets security fixes until/)).toBeVisible();
-    await expect(page.getByRole("link", { name: /Report a problem/ })).toHaveAttribute(
-      "href",
-      /github\.com/,
-    );
   });
 
   test("a keyboard can skip the menu", async ({ page, signedIn }) => {
@@ -421,7 +420,7 @@ test.describe("the lists of posts and pages", () => {
     signedIn,
   }) => {
     await page.goto(`${signedIn.base}/admin/posts`);
-    await expect(page.getByText("No posts yet.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No posts yet")).toBeVisible();
     const search = page.getByRole("searchbox", { name: "Search posts by title" });
     await expect(search).toHaveCount(0);
     for (const title of ["Crème brûlée", "Rye", "Croissants"]) {

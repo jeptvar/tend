@@ -8,6 +8,8 @@
   "no_posts": "Er zijn nog geen berichten.",
   "no_posts_tagged": "Er zijn nog geen berichten met dit label.",
   "more_posts": "Meer berichten",
+  "all_posts": "Alle berichten",
+  "read_more": "Lees verder",
   "newer": "Nieuwere berichten",
   "older": "Oudere berichten",
   "not_found": "Pagina niet gevonden",
@@ -19,5 +21,12 @@
   "contact": "Contact",
   "call": "Bel {phone}",
   "hours": "Openingstijden",
-  "closed": "Gesloten"
+  "closed": "Gesloten",
+  "business_none": "Adres, telefoon en openingstijden staan hier zodra ze bij Instellingen zijn toegevoegd.",
+  "password_needed": "Voor deze website is een wachtwoord nodig.",
+  "password_label": "Wachtwoord",
+  "password_button": "Website openen",
+  "password_wrong": "Dat wachtwoord klopt niet. Controleer het en probeer het opnieuw.",
+  "password_missing": "Vul het wachtwoord in om de website te openen.",
+  "password_wait": "Te veel pogingen. Wacht een paar minuten en probeer het dan opnieuw."
 }

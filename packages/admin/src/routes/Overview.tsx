@@ -11,6 +11,7 @@ import {
 } from "../components/AuthLayout.tsx";
 import { BrowserFrame } from "../components/BrowserFrame.tsx";
 import { EntryPicture } from "../components/EntryRow.tsx";
+import { HowToUpdate } from "../components/HowToUpdate.tsx";
 import { Icon } from "../components/icons.tsx";
 import { OutLink } from "../components/OutLink.tsx";
 import { PageFrame } from "../components/PageFrame.tsx";
@@ -19,9 +20,11 @@ import { Problem } from "../components/Problem.tsx";
 import { Waiting } from "../components/Waiting.tsx";
 import { api } from "../lib/api.ts";
 import { bytesText } from "../lib/bytes.ts";
+import { addressState, tally, useHealth } from "../lib/health.ts";
 import { onThisComputer } from "../lib/hosts.ts";
-import type { EntrySummary, Me } from "../lib/queries.ts";
+import { type EntrySummary, type Me, nextScheduledLook } from "../lib/queries.ts";
 import { BACKUPS_KEY, type BackupsInfo } from "../lib/site.ts";
+import { siteTimeText } from "../lib/zoned-time.ts";
 
 type StepId =
   | "home"
@@ -54,6 +57,10 @@ interface OverviewInfo {
   /** On the site, with newer edits that aren't. */
   changes: Part;
   drafts: Part;
+  /** Set to go on the site by itself, the soonest first. */
+  scheduled: Part;
+  /** What Writers have asked to have published, the longest waiting first. A Writer's own. */
+  review: Part;
   steps: { id: StepId; done: boolean }[];
   activity: Activity[];
   disk: { total: number; free: number; low: boolean } | null;
@@ -61,6 +68,12 @@ interface OverviewInfo {
 }
 
 const OVERVIEW_KEY = ["overview"];
+
+/**
+ * What has a notice of its own: a data folder that would be lost, on every screen (§13),
+ * pictures that can't be added, here and in Media, and an update, here.
+ */
+const NOTICED_ALREADY = new Set(["kept", "pictures", "version"]);
 
 /** How often the Owner is reminded to download a backup (PLAN.md §13): once a month. */
 const BACKUP_REMINDER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -121,6 +134,76 @@ function BackupReminder() {
       <Link href="/settings/backups" className={textLinkClass}>
         <FormattedMessage id="overview.backup.link" />
       </Link>
+    </section>
+  );
+}
+
+/**
+ * What Site Health says has to be fixed, where Admins land, so that it isn't missed. A data
+ * folder that would be lost has a notice on every screen, and pictures have one above this.
+ */
+function FixNotice() {
+  const health = useHealth();
+  const fixes = (health.data?.findings ?? []).filter(
+    (finding) => finding.kind === "FIX" && !NOTICED_ALREADY.has(finding.topic),
+  );
+  if (fixes.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="overview-fix"
+      className="mt-6 rounded-2xl border-2 border-danger bg-danger-soft p-5 [overflow-wrap:anywhere]"
+    >
+      <h2 id="overview-fix" className="text-lg font-semibold text-danger">
+        <FormattedMessage id="overview.fix" values={{ count: fixes.length }} />
+      </h2>
+      <ul className="mt-1 grid gap-1">
+        {fixes.map((finding) => (
+          <li key={finding.text}>{finding.text}</li>
+        ))}
+      </ul>
+      <Link href="/settings/health" className={`${textLinkClass} underline`}>
+        <FormattedMessage
+          id="help.goTo"
+          values={{ place: <FormattedMessage id="settings.health" /> }}
+        />
+      </Link>
+    </section>
+  );
+}
+
+/** That there's a newer Tend (PLAN.md J9), and how to get it where this one runs. */
+function UpdateNotice() {
+  const health = useHealth();
+  const update = health.data?.update;
+  if (!health.data || !update) return null;
+  return (
+    <section
+      aria-labelledby="overview-update"
+      className={`mt-6 [overflow-wrap:anywhere] ${
+        update.security
+          ? "rounded-2xl border-2 border-danger bg-danger-soft p-5"
+          : "card p-5 sm:px-6"
+      }`}
+    >
+      <h2
+        id="overview-update"
+        className={`text-lg font-semibold ${update.security ? "text-danger" : ""}`}
+      >
+        <FormattedMessage id={update.security ? "update.readySecurity" : "update.ready"} />
+      </h2>
+      <p className="mt-1">
+        <FormattedMessage
+          id="update.which"
+          values={{ version: update.version, current: health.data.version }}
+        />
+      </p>
+      <div className="mt-3">
+        <HowToUpdate
+          update={update}
+          current={health.data.version}
+          platform={health.data.platform}
+        />
+      </div>
     </section>
   );
 }
@@ -263,7 +346,20 @@ function SitePicture({ name }: { name: string }) {
   );
 }
 
-function EntryLinks({ part, more }: { part: Part; more?: ReactNode }) {
+function EntryLinks({
+  part,
+  more,
+  timeZone,
+  asked = false,
+}: {
+  part: Part;
+  more?: ReactNode;
+  /** For a part that's waiting for its time: the site's, which it's said on. */
+  timeZone?: string;
+  /** For what's waiting for review: when it was asked for, rather than last changed. */
+  asked?: boolean;
+}) {
+  const intl = useIntl();
   return (
     <>
       <ul className="mt-2 divide-y divide-line">
@@ -280,7 +376,21 @@ function EntryLinks({ part, more }: { part: Part; more?: ReactNode }) {
               <p className="text-sm text-muted">
                 <FormattedMessage id={`overview.kind.${entry.type}`} />
                 {" · "}
-                <FormattedDate value={entry.updatedAt} dateStyle="medium" />
+                {timeZone && entry.publishAt !== null ? (
+                  <FormattedMessage
+                    id="overview.goesOn"
+                    values={{ when: siteTimeText(intl, entry.publishAt, timeZone, "short") }}
+                  />
+                ) : asked && entry.reviewRequestedAt !== null ? (
+                  <FormattedMessage
+                    id="overview.asked"
+                    values={{
+                      when: <FormattedDate value={entry.reviewRequestedAt} dateStyle="medium" />,
+                    }}
+                  />
+                ) : (
+                  <FormattedDate value={entry.updatedAt} dateStyle="medium" />
+                )}
               </p>
             </div>
             <Icon name="right" className="size-4 text-muted" />
@@ -449,8 +559,10 @@ function ActivityText({ activity }: { activity: Activity }) {
   );
 }
 
-function ThisServer({ info }: { info: OverviewInfo }) {
+function ThisServer({ info, me }: { info: OverviewInfo; me: Me }) {
   const intl = useIntl();
+  // Only Admins are told about the server.
+  const health = useHealth({ enabled: me.user.role === "admin" });
   const { disk, lastCopyAt } = info;
   if (!disk) return null;
   return (
@@ -479,6 +591,17 @@ function ThisServer({ info }: { info: OverviewInfo }) {
       <Link href="/settings/backups" className={textLinkClass}>
         <FormattedMessage id="overview.backup.link" />
       </Link>
+      {health.data && (
+        <p className="mt-2">
+          <FormattedMessage id="overview.health" values={tally(health.data, addressState(me))} />
+        </p>
+      )}
+      <Link href="/settings/health" className={textLinkClass}>
+        <FormattedMessage
+          id="help.goTo"
+          values={{ place: <FormattedMessage id="settings.health" /> }}
+        />
+      </Link>
     </Card>
   );
 }
@@ -502,6 +625,7 @@ function OverviewScreen({ me }: { me: Me }) {
   const overview = useQuery({
     queryKey: OVERVIEW_KEY,
     queryFn: () => api<OverviewInfo>("/admin/overview"),
+    refetchInterval: (query) => nextScheduledLook(query.state.data?.scheduled.entries),
   });
   const info = overview.data;
   const canEditPages = me.user.role === "admin" || me.user.role === "editor";
@@ -522,6 +646,40 @@ function OverviewScreen({ me }: { me: Me }) {
     });
   }
 
+  // Whoever can publish is asked to; a Writer sees their own, waiting (PLAN.md §6, v0.3).
+  const canPublish = me.user.role !== "writer";
+  const forReview = info && info.review.count > 0 && (
+    <Card
+      heading={
+        <FormattedMessage
+          id={canPublish ? "overview.review" : "overview.reviewOwn"}
+          values={{ count: info.review.count }}
+        />
+      }
+      className={`mt-7 ${canPublish ? "border-wait-line bg-linear-to-b from-wait-soft to-surface to-60%" : ""}`}
+    >
+      <p className="mt-1 text-muted">
+        <FormattedMessage id={canPublish ? "overview.reviewHint" : "overview.reviewOwnHint"} />
+      </p>
+      <EntryLinks
+        part={info.review}
+        asked
+        more={
+          info.review.count > info.review.entries.length && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
+              <FormattedMessage
+                id="overview.more"
+                values={{ count: info.review.count - info.review.entries.length }}
+              />
+              <Link href="/posts?show=review" className={textLinkClass}>
+                <FormattedMessage id="overview.reviewPosts" />
+              </Link>
+            </p>
+          )
+        }
+      />
+    </Card>
+  );
   const waiting = info && info.changes.count > 0 && (
     <Card
       heading={<FormattedMessage id="overview.changes" values={{ count: info.changes.count }} />}
@@ -577,7 +735,10 @@ function OverviewScreen({ me }: { me: Me }) {
         {newPost.error && <Problem error={newPost.error} />}
       </p>
       {me.user.role === "admin" && <PicturesNotice me={me} />}
+      {me.user.role === "admin" && <FixNotice />}
+      {me.user.role === "admin" && <UpdateNotice />}
       {askAddress && <AddressCheck />}
+      {forReview}
       {waiting}
       <div className={`mt-6 grid gap-5 ${hasSteps ? "xl:grid-cols-[1.6fr_1fr]" : ""}`}>
         <section aria-labelledby="overview-site" className="card min-w-0 p-4">
@@ -604,33 +765,66 @@ function OverviewScreen({ me }: { me: Me }) {
         )}
       </div>
       {info ? (
-        <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
-          {me.user.isOwner && <BackupReminder />}
-          {info.drafts.count > 0 && (
-            <Card heading={<FormattedMessage id="overview.drafts" />}>
-              <EntryLinks
-                part={info.drafts}
-                more={
-                  info.drafts.count > info.drafts.entries.length && (
-                    <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
-                      <FormattedMessage
-                        id="overview.more"
-                        values={{ count: info.drafts.count - info.drafts.entries.length }}
-                      />
-                      <Link href="/posts?show=drafts" className={textLinkClass}>
-                        <FormattedMessage id="overview.draftPosts" />
-                      </Link>
-                      {canEditPages && (
-                        <Link href="/pages?show=drafts" className={textLinkClass}>
-                          <FormattedMessage id="overview.draftPages" />
+        // Two stacks, under the two above when there are two: what's waiting and how the server
+        // is, then what's happened. A short card never leaves a hole beside a tall one.
+        <div
+          className={`mt-5 grid items-start gap-5 ${info.activity.length > 0 ? "md:grid-cols-2" : ""} ${hasSteps ? "xl:grid-cols-[1.6fr_1fr]" : ""}`}
+        >
+          <div className="grid min-w-0 gap-5 empty:hidden">
+            {me.user.isOwner && <BackupReminder />}
+            {info.scheduled.count > 0 && (
+              <Card heading={<FormattedMessage id="overview.scheduled" />}>
+                <EntryLinks
+                  part={info.scheduled}
+                  timeZone={me.site.timezone}
+                  more={
+                    info.scheduled.count > info.scheduled.entries.length && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
+                        <FormattedMessage
+                          id="overview.more"
+                          values={{ count: info.scheduled.count - info.scheduled.entries.length }}
+                        />
+                        <Link href="/posts?show=scheduled" className={textLinkClass}>
+                          <FormattedMessage id="overview.scheduledPosts" />
                         </Link>
-                      )}
-                    </p>
-                  )
-                }
-              />
-            </Card>
-          )}
+                        {canEditPages && (
+                          <Link href="/pages?show=scheduled" className={textLinkClass}>
+                            <FormattedMessage id="overview.scheduledPages" />
+                          </Link>
+                        )}
+                      </p>
+                    )
+                  }
+                />
+              </Card>
+            )}
+            {info.drafts.count > 0 && (
+              <Card heading={<FormattedMessage id="overview.drafts" />}>
+                <EntryLinks
+                  part={info.drafts}
+                  more={
+                    info.drafts.count > info.drafts.entries.length && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 text-muted">
+                        <FormattedMessage
+                          id="overview.more"
+                          values={{ count: info.drafts.count - info.drafts.entries.length }}
+                        />
+                        <Link href="/posts?show=drafts" className={textLinkClass}>
+                          <FormattedMessage id="overview.draftPosts" />
+                        </Link>
+                        {canEditPages && (
+                          <Link href="/pages?show=drafts" className={textLinkClass}>
+                            <FormattedMessage id="overview.draftPages" />
+                          </Link>
+                        )}
+                      </p>
+                    )
+                  }
+                />
+              </Card>
+            )}
+            <ThisServer info={info} me={me} />
+          </div>
           {info.activity.length > 0 && (
             <Card heading={<FormattedMessage id="overview.activity" />}>
               <ul className="mt-2 divide-y divide-line">
@@ -658,7 +852,6 @@ function OverviewScreen({ me }: { me: Me }) {
               </ul>
             </Card>
           )}
-          <ThisServer info={info} />
         </div>
       ) : (
         <Waiting query={overview} />

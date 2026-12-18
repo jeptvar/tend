@@ -1,7 +1,36 @@
 {% layout "layout" %}
 {% block content %}
+{%- comment -%}
+  A page whose opening words lead straight into a section or a wide picture has those words
+  under its title, on the band, as part of how it opens. Pictures are still placeholders here,
+  which is how a wide one is told from the rest. Pictures side by side don't count: whether
+  they're side by side isn't known until the page is shown.
+{%- endcomment -%}
+{%- assign html = page.html -%}
+{%- assign lead = "" -%}
+{%- assign opening = html | slice: 0, 3 -%}
+{%- if opening == "<p>" -%}
+  {%- assign words = html | split: "</p>" | first | remove_first: "<p>" -%}
+  {%- capture taken -%}<p>{{ words | raw }}</p>{%- endcapture -%}
+  {%- assign rest = html | remove_first: taken | lstrip -%}
+  {%- assign next = rest | slice: 0, 90 -%}
+  {%- assign start = next | slice: 0, 9 -%}
+  {%- assign leads = false -%}
+  {%- if start == "<section " -%}
+    {%- assign leads = true -%}
+  {%- elsif start == "<tend-ima" -%}
+    {%- if next contains 'data-size="wide"' or next contains 'data-size="full"' -%}{%- assign leads = true -%}{%- endif -%}
+  {%- endif -%}
+  {%- if leads -%}
+    {%- assign lead = words -%}
+    {%- assign html = rest -%}
+  {%- endif -%}
+{%- endif -%}
 <article class="t-article">
-  <div class="t-page-head"><h1>{{ page.title }}</h1></div>
-  <div class="t-body">{% render "page-text", html: page.html, business: site.business %}</div>
+  <div class="t-page-head">
+    <h1>{{ page.title }}</h1>
+    {% if lead != blank %}<p class="t-lead">{{ lead | raw }}</p>{% endif %}
+  </div>
+  <div class="t-body">{% render "page-text", html: html, business: site.business %}</div>
 </article>
 {% endblock %}

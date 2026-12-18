@@ -14,6 +14,7 @@ import {
   DEVICE_COOKIE_MAX_AGE_SECONDS,
   deviceCookieIsValid,
 } from "../auth/device-cookie.ts";
+import { LastResort } from "../auth/last-resort.ts";
 import {
   hashPassword,
   MAX_PASSWORD_LENGTH,
@@ -22,23 +23,31 @@ import {
   spendVerifyTime,
   verifyPassword,
 } from "../auth/passwords.ts";
+import { can } from "../auth/policy.ts";
 import { AccountBackoff, TokenBuckets, WorkGate } from "../auth/ratelimit.ts";
 import { completeSetup, SetupClosedError } from "../auth/setup.ts";
 import { type SetupCodeSource, setupCodeMatches } from "../auth/setup-code.ts";
 import type { RestoreTarget } from "../backups/restore.ts";
 import type { Platform } from "../config.ts";
+import { countEntries } from "../content/entries.ts";
 import { isLocale, settingValue } from "../content/settings.ts";
 import { keepPictures, loadStarter, removePictures } from "../content/starters.ts";
 import type { Orm } from "../db/client.ts";
+import type { Passkey } from "../db/repo/passkeys.ts";
 import {
   createSessionIfPasswordUnchanged,
+  createSessionWithPasskey,
   deleteSession,
   deleteUserSessions,
+  notePasswordTyped,
+  passwordIsRecent,
+  storedSessionId,
 } from "../db/repo/sessions.ts";
 import { getSetting } from "../db/repo/settings.ts";
 import { replaceRecoveryKit } from "../db/repo/tokens.ts";
 import {
   findUserByEmail,
+  findUserById,
   ownerExists,
   touchLastSeen,
   type User,
@@ -50,6 +59,7 @@ import type { SiteAddress } from "../site-address.ts";
 import type { DataRiskDetails } from "../volume.ts";
 import { registerAccountRoutes } from "./accounts.ts";
 import { ApiError, type ApiErrorDetails, tendIsBusy, tooManyTries } from "./errors.ts";
+import { registerPasskeyRoutes } from "./passkeys.ts";
 import { type Restoring, registerRestoreRoutes } from "./restores.ts";
 
 export interface AuthOptions extends SetupCodeSource {
@@ -67,6 +77,8 @@ export interface AuthOptions extends SetupCodeSource {
   platform?: Platform | undefined;
   /** Why this site could be lost with its container, if it could. See volume.ts. */
   dataRisk?: DataRiskDetails | undefined;
+  /** TEND_RECOVERY's code, made as Tend started, for the Owner alone (PLAN.md J7). */
+  lastResortCode?: string | undefined;
   /** The data folder, which a backup is restored into. Absent in some tests. */
   dataFolder?: RestoreTarget | undefined;
   /** Whether a backup is being restored, which the admin's routes ask too. */
@@ -146,6 +158,14 @@ const loginSchema = z.object({
     .string({ error: "Type your password." })
     .min(1, "Type your password.")
     .max(MAX_PASSWORD_LENGTH * 4, "That email and password don't match."),
+});
+
+/** Someone's own password, typed again before something that matters. */
+const confirmSchema = z.object({
+  password: z
+    .string({ error: "Type your password." })
+    .min(1, "Type your password.")
+    .max(MAX_PASSWORD_LENGTH * 4, "That isn't your password."),
 });
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -250,6 +270,33 @@ export function createAuthRoutes(options: AuthOptions): Hono {
     });
   }
 
+  /**
+   * Signs in someone a passkey of theirs just did, as a password does: a new token, the old
+   * one ended, and this device noted as theirs. False if the passkey went meanwhile.
+   */
+  async function startPasskeySession(c: Context, user: User, passkey: Passkey): Promise<boolean> {
+    const token = await createSessionWithPasskey(orm, {
+      userId: user.id,
+      passkeyId: passkey.id,
+      userAgent: c.req.header("user-agent")?.slice(0, 200) ?? null,
+      ipPrefix: storedIpPrefix(clientIp(c, trustProxy)),
+      now: now(),
+    });
+    if (!token) return false;
+    const previous = getCookie(c, sessionCookie());
+    if (previous) await deleteSession(orm, previous);
+    setCookie(c, sessionCookie(), token, {
+      ...cookieBase(),
+      maxAge: SESSION_COOKIE_MAX_AGE_SECONDS,
+    });
+    setCookie(c, deviceCookie(), createDeviceCookie(secretKey, user.email.toLowerCase(), now()), {
+      ...cookieBase(),
+      maxAge: DEVICE_COOKIE_MAX_AGE_SECONDS,
+    });
+    await touchLastSeen(orm, user.id, now());
+    return true;
+  }
+
   async function requireUser(c: Context): Promise<User> {
     const user = await currentUser(c, orm, address.secure, now());
     if (!user) {
@@ -287,6 +334,9 @@ export function createAuthRoutes(options: AuthOptions): Hono {
     }
     loginAttemptsPerAddress.refund(addressKey);
     loginAttemptsPerAccount.refund(accountKey);
+    // Typed on this device just now, so what asks for it again won't for a while.
+    const token = getCookie(c, sessionCookie());
+    if (token) notePasswordTyped(orm, token, now());
   }
 
   /** Checks the setup code, counting only wrong guesses against the visitor's address. */
@@ -394,8 +444,24 @@ export function createAuthRoutes(options: AuthOptions): Hono {
       return device !== undefined && deviceCookieIsValid(secretKey, device, email, now());
     },
     requireUser,
+    lastResort: options.lastResortCode ? new LastResort(options.lastResortCode) : undefined,
+    currentSessionId: (c) => {
+      const token = getCookie(c, sessionCookie());
+      return token ? storedSessionId(token) : undefined;
+    },
     confirmPassword,
     publicUser,
+  });
+
+  registerPasskeyRoutes(app, {
+    orm,
+    trustProxy,
+    now,
+    requireUser,
+    sessionCookie,
+    startSession: startPasskeySession,
+    publicUser,
+    findUser: (id) => findUserById(orm, id),
   });
 
   const setupBackup = registerRestoreRoutes(app, {
@@ -495,6 +561,21 @@ export function createAuthRoutes(options: AuthOptions): Hono {
     return c.body(null, 204);
   });
 
+  // Sudo mode (PLAN.md §12): the password again, before what could let someone else in or
+  // take the site's secrets away. Once typed, it holds on this device for 10 minutes.
+  app.get("/confirm", async (c) => {
+    await requireUser(c);
+    const token = getCookie(c, sessionCookie());
+    return c.json({ recent: token !== undefined && passwordIsRecent(orm, token, now()) });
+  });
+
+  app.post("/confirm", async (c) => {
+    const user = await requireUser(c);
+    const { password } = parse(confirmSchema, await readJson(c));
+    await confirmPassword(c, user, password);
+    return c.body(null, 204);
+  });
+
   app.get("/me", async (c) => {
     const user = await requireUser(c);
     const site = await getSetting(orm, "site");
@@ -509,12 +590,18 @@ export function createAuthRoutes(options: AuthOptions): Hono {
         addressFrom: address.source,
         addressIsPublic: address.isPublic,
         visibility: (await settingValue(orm, "visibility")).mode,
+        // Times something is set to go on the site at are on the site's clocks.
+        timezone: site?.timezone ?? "UTC",
       },
       starter: setup?.starter ?? null,
       platform: options.platform ?? "local",
       picturesWork: pictureError === undefined,
       // For whoever can do something about it.
       dataRisk: user.role === "admin" ? (options.dataRisk ?? null) : null,
+      // What Writers have asked to have published, for whoever can: the menu says how many.
+      waitingForReview: can(user, "entry:publish")
+        ? (await countEntries(orm, { authorId: undefined })).review
+        : 0,
     });
   });
 

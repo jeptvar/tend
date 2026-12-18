@@ -8,6 +8,8 @@
   "no_posts": "Non ci sono ancora articoli.",
   "no_posts_tagged": "Non ci sono ancora articoli con questa etichetta.",
   "more_posts": "Altri articoli",
+  "all_posts": "Tutti gli articoli",
+  "read_more": "Leggi di più",
   "newer": "Articoli più recenti",
   "older": "Articoli precedenti",
   "not_found": "Pagina non trovata",
@@ -19,5 +21,12 @@
   "contact": "Contatti",
   "call": "Chiama {phone}",
   "hours": "Orari",
-  "closed": "Chiuso"
+  "closed": "Chiuso",
+  "business_none": "Indirizzo, telefono e orari compariranno qui una volta aggiunti nelle Impostazioni.",
+  "password_needed": "Per vedere questo sito serve una password.",
+  "password_label": "Password",
+  "password_button": "Apri il sito",
+  "password_wrong": "La password non è corretta. Controllala e riprova.",
+  "password_missing": "Inserisci la password per aprire il sito.",
+  "password_wait": "Troppi tentativi. Aspetta qualche minuto, poi riprova."
 }

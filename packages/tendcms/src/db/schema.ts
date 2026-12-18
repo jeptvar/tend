@@ -60,8 +60,42 @@ export const sessions = sqliteTable(
     userAgent: text("user_agent"),
     /** Truncated on purpose: /24 for IPv4, /64 for IPv6. */
     ipPrefix: text("ip_prefix"),
+    /** When its person last typed their password in it, signing in included (sudo mode). */
+    confirmedAt: integer("confirmed_at"),
   },
   (t) => [index("sessions_user_id").on(t.userId)],
+);
+
+/**
+ * Passkeys (PLAN.md §8, v0.3): a way to sign in with what unlocks a device, its fingerprint,
+ * face or PIN, instead of a password. Only the public half of each key is kept, so a copy of
+ * this table lets nobody in. Each works only at the address it was made at.
+ */
+export const passkeys = sqliteTable(
+  "passkeys",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The ID the device gave it, base64url, which a sign-in names it by. */
+    credentialId: text("credential_id").notNull().unique(),
+    /** The name of the host it was made at, without the port: it works there and nowhere else. */
+    rpId: text("rp_id").notNull(),
+    /** Its public key, as COSE, base64url. */
+    publicKey: text("public_key").notNull(),
+    /** How many times the device says it's been used, which only goes up. */
+    counter: integer("counter").notNull().default(0),
+    /** How the browser can reach it: "internal", "hybrid", "usb" and so on. */
+    transports: text("transports", { mode: "json" }).$type<string[]>(),
+    /** 1 when it's kept in a password manager that copies it to the person's other devices. */
+    synced: integer("synced").notNull().default(0),
+    /** The browser it was made in, to name it by, as a session's is. */
+    userAgent: text("user_agent"),
+    createdAt: integer("created_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (t) => [index("passkeys_by_user").on(t.userId)],
 );
 
 /**
@@ -80,6 +114,10 @@ export const tokens = sqliteTable(
     role: text("role", { enum: ["admin", "editor", "writer"] }),
     /** A reset link's or a recovery code's: whose it is. */
     userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    /** A preview link's: the post or page it shows. It goes when that's deleted for good. */
+    entryId: text("entry_id").references((): AnySQLiteColumn => entries.id, {
+      onDelete: "cascade",
+    }),
     createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: integer("created_at").notNull(),
     /** Null for recovery codes, which last until they're used or replaced. */
@@ -98,6 +136,8 @@ export const tokens = sqliteTable(
     ),
     index("tokens_by_user").on(t.userId, t.kind),
     index("tokens_by_email").on(t.email, t.kind),
+    // Deleting a post forever looks here for its links, and Share lists them.
+    index("tokens_by_entry").on(t.entryId),
   ],
 );
 
@@ -133,7 +173,10 @@ export const entries = sqliteTable(
     publishedRevId: text("published_rev_id").references((): AnySQLiteColumn => revisions.id, {
       onDelete: "set null",
     }),
+    /** When it goes on the site by itself, while it's scheduled. */
     publishAt: integer("publish_at"),
+    /** Who chose that time, who the version that goes on the site then is put down to. */
+    scheduledBy: text("scheduled_by").references(() => users.id, { onDelete: "set null" }),
     firstPublishedAt: integer("first_published_at"),
     reviewRequestedAt: integer("review_requested_at"),
     isExample: integer("is_example").notNull().default(0),

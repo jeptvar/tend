@@ -2,6 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   type APIRequestContext,
   type APIResponse,
@@ -53,6 +54,8 @@ function startServer(dataDir: string, port = "0"): Promise<{ child: ChildProcess
       PORT: port,
       TEND_DATA_DIR: join(dataDir, "data"),
       TEND_ADMIN_DEV_URL: "",
+      // Never tendcms.dev: a test that wants an update says so by answering for the server.
+      TEND_UPDATE_CHECK: "0",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -189,6 +192,19 @@ export async function createEntry(
   ).json();
 }
 
+/**
+ * As if every sign-in on this site were from long ago: the password hasn't been typed since,
+ * so what asks for it again will (sudo mode, PLAN.md §12).
+ */
+export function passwordTypedLongAgo(site: Site): void {
+  const db = new DatabaseSync(join(site.folder, "data", "tend.db"));
+  try {
+    db.exec("UPDATE sessions SET confirmed_at = 0");
+  } finally {
+    db.close();
+  }
+}
+
 export async function readEntry(page: Page, site: Site, id: string) {
   return (await page.request.get(`${site.base}/api/admin/entries/${id}`)).json();
 }
@@ -252,6 +268,56 @@ export async function pretendDataIsAtRisk(
     await route.fulfill({
       response: reply,
       json: { ...me, dataRisk: risk, user: { ...me.user, ...user } },
+    });
+  });
+}
+
+/** Another name for this computer, which the admin doesn't count as it: as if it were online. */
+export function elsewhere(site: Site): string {
+  return site.base.replace("//localhost:", "//rise.localhost:");
+}
+
+/** What Site Health says while TEND_RECOVERY is set (PLAN.md J7), which unit tests check. */
+export const RECOVERY_SET =
+  "TEND_RECOVERY is set, so anyone who can read Tend's log can get into the Owner's account. Once the Owner is back in, remove it where Tend runs, then start Tend again.";
+
+/** As Site Health is told while TEND_RECOVERY is set. */
+export async function pretendRecoveryIsSet(page: Page): Promise<void> {
+  await page.route("**/api/admin/health", async (route) => {
+    const reply = await route.fetch();
+    const health = await reply.json();
+    const findings = [{ kind: "FIX", topic: "signin", text: RECOVERY_SET }, ...health.findings];
+    await route.fulfill({ response: reply, json: { ...health, findings } });
+  });
+}
+
+/**
+ * Answers Site Health as a Tend 0.1.0 that has found 0.1.1 (PLAN.md J9), as the server would
+ * say it. Tests never ask tendcms.dev: TEND_UPDATE_CHECK is 0 for every Tend they start.
+ */
+export async function pretendUpdateIsReady(
+  page: Page,
+  { security, platform }: { security: boolean; platform: string },
+): Promise<void> {
+  await page.route("**/api/admin/health", async (route) => {
+    const reply = await route.fetch();
+    const health = await reply.json();
+    const found = security
+      ? { kind: "FIX", text: "Tend 0.1.1 is ready, with security fixes. Update soon." }
+      : { kind: "LOOK", text: "Tend 0.1.1 is ready." };
+    const findings = [
+      { ...found, topic: "version" },
+      ...health.findings.filter(({ text }: { text: string }) => !text.includes("look for updates")),
+    ];
+    await route.fulfill({
+      response: reply,
+      json: {
+        ...health,
+        version: "0.1.0",
+        platform,
+        update: { version: "0.1.1", date: "2027-01-05", security },
+        findings,
+      },
     });
   });
 }

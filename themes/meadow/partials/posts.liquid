@@ -1,9 +1,19 @@
 {%- comment -%}
-  A list of posts, and what's said when there are none.
+  A list of posts, and what's said when there are none. On a list's first page the newest is
+  across the page, with or without a photo; the rest are cards of one size.
 {%- endcomment -%}
 <div class="t-wrap">
+  {% if pagination.page == 1 and posts.size > 0 %}
+  {% render "post-card", post: posts[0], featured: true %}
+  {% if posts.size > 1 %}
   <div class="t-cards">
-    {% for post in posts %}{% render "post-card", post: post, first: forloop.first %}{% else %}<p class="t-none">{{ none | t }}</p>{% endfor %}
+    {% for post in posts offset: 1 %}{% render "post-card", post: post %}{% endfor %}
   </div>
+  {% endif %}
+  {% else %}
+  <div class="t-cards">
+    {% for post in posts %}{% render "post-card", post: post %}{% else %}<p class="t-none">{{ none | t }}</p>{% endfor %}
+  </div>
+  {% endif %}
   {% render "pagination", pagination: pagination %}
 </div>

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { type Context, Hono, type Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { IMPORT_PART_PATH } from "./api/admin/content.ts";
 import { createAdminRoutes } from "./api/admin/index.ts";
 import { notSignedIn } from "./api/admin/routing.ts";
 import { type AuthOptions, createAuthRoutes } from "./api/auth.ts";
@@ -14,6 +15,8 @@ import {
 } from "./api/restores.ts";
 import { isForeignRequest } from "./auth/csrf.ts";
 import { currentUser } from "./auth/current-user.ts";
+import { Schedules } from "./content/schedules.ts";
+import { createProofs, type Dns, type Fetch, PROOF_PATH } from "./domain.ts";
 import { MAX_UPLOAD_BYTES } from "./media/process.ts";
 import { MediaStore } from "./media/store.ts";
 import { createSite } from "./site/router.ts";
@@ -38,12 +41,26 @@ export interface AppOptions
   uploadsDir: string;
   /** Where Tend keeps copies of the site, for Settings → Backups. */
   backupsDir?: string | undefined;
+  /** Whether the data folder is on a volume that's kept when the container is replaced. */
+  onVolume?: boolean | undefined;
+  /** Whether TEND_RECOVERY is set, which Site Health warns about until it isn't. */
+  recoverySet?: boolean | undefined;
+  /** TEND_UPDATE_CHECK: whether Tend looks for updates, which Site Health says. */
+  updateCheck?: boolean | undefined;
   pageCacheBytes: number;
   watchTheme?: boolean;
   /** How long an upload can send nothing before Tend gives up on it. Tests make it short. */
   uploadIdleMs?: number;
   /** See SiteOptions.onBackgroundWork: tests wait for it rather than for a guessed time. */
   onBackgroundWork?: ((work: Promise<unknown>) => void) | undefined;
+  /**
+   * Whether a timer puts scheduled posts and pages on the site at their time. Tests move their
+   * own clock and turn it off: anything asked of the server still puts on what's due first.
+   */
+  scheduleTimer?: boolean | undefined;
+  /** The DNS, and the way out to the internet, for Connect your domain. Tests have their own. */
+  dns?: Dns | undefined;
+  domainFetch?: Fetch | undefined;
 }
 
 const AUTH_BODY_LIMIT_BYTES = 64 * 1024;
@@ -69,9 +86,12 @@ function isUpload(method: string, path: string): boolean {
   return method === "POST" && UPLOAD_ROUTE.test(path);
 }
 
-/** A part of a backup being restored, which is a file as it is too. */
+/** A part of a backup being restored, or of content being brought in: a file as it is too. */
 function isBackupPart(method: string, path: string): boolean {
-  return method === "POST" && (path === BACKUP_PART_PATH || path === OWNER_PART_PATH);
+  return (
+    method === "POST" &&
+    (path === BACKUP_PART_PATH || path === OWNER_PART_PATH || path === IMPORT_PART_PATH)
+  );
 }
 
 function needsLength(): ApiError {
@@ -187,6 +207,7 @@ export function createApp(options: AppOptions): Hono {
   const now = options.now ?? Date.now;
   const address = new SiteAddress(options.orm, options);
   const restoring: Restoring = { now: false };
+  const proofs = createProofs(now);
 
   app.use("*", async (c, next) => {
     await next();
@@ -311,7 +332,11 @@ export function createApp(options: AppOptions): Hono {
   });
 
   app.use("/api/admin/*", (c, next) =>
-    isUpload(c.req.method, c.req.path) ? uploadLimit(c, next) : adminLimit(c, next),
+    isUpload(c.req.method, c.req.path)
+      ? uploadLimit(c, next)
+      : isBackupPart(c.req.method, c.req.path)
+        ? backupPartLimit(c, next)
+        : adminLimit(c, next),
   );
 
   const store = new MediaStore(options.uploadsDir, options.backupsDir);
@@ -323,6 +348,7 @@ export function createApp(options: AppOptions): Hono {
     showThemeMistakes: options.showThemeMistakes,
     pageCacheBytes: options.pageCacheBytes,
     address,
+    secretKey: options.secretKey,
     trustProxy: options.trustProxy,
     now: options.now,
     version: options.version,
@@ -332,7 +358,21 @@ export function createApp(options: AppOptions): Hono {
   const onSiteChanged = (path?: string) => {
     address.refresh();
     site.changed(path);
+    // Published, taken off, restored: what goes on the site next may have changed too.
+    schedules.changed();
   };
+  const schedules = new Schedules({
+    orm: options.orm,
+    now,
+    onPublished: (path) => onSiteChanged(path),
+    timer: options.scheduleTimer ?? true,
+    paused: () => restoring.now,
+  });
+  // Before anything is answered, so whoever asks just after a post's time gets it.
+  app.use("*", async (_c, next) => {
+    schedules.catchUp();
+    await next();
+  });
 
   app.route(
     "/api/auth",
@@ -346,6 +386,7 @@ export function createApp(options: AppOptions): Hono {
       address,
       now: options.now,
       onSiteChanged,
+      onScheduleChanged: () => schedules.changed(),
       preview: (input) => site.preview(input),
       themes: site.themes,
       platform: options.platform,
@@ -356,12 +397,31 @@ export function createApp(options: AppOptions): Hono {
       backupsDir: options.backupsDir,
       uploadsDir: options.uploadsDir,
       dbPath: options.dataFolder?.dbPath,
+      dataDir: options.dataFolder?.dataDir,
       secretKey: options.secretKey,
       version: options.version,
       trustProxy: options.trustProxy,
       dataRisk: options.dataRisk,
+      onVolume: options.onVolume,
+      recoverySet: options.recoverySet,
+      updateCheck: options.updateCheck,
+      proofs,
+      dns: options.dns,
+      domainFetch: options.domainFetch,
     }).app,
   );
+
+  // What Check now asks for at a name, to know that the name leads to this server and not to
+  // another: a path made a moment ago, with an answer only this server has.
+  app.get(`${PROOF_PATH}/:nonce`, (c) => {
+    const answer = proofs.answerAt(c.req.param("nonce"));
+    if (answer === undefined) {
+      throw new ApiError(404, "not_found", "There's nothing at this address.", {
+        fix: "Press Check now again: what it asks for only lasts a minute.",
+      });
+    }
+    return c.text(answer);
+  });
 
   app.all("/api/*", () => {
     throw new ApiError(404, "not_found", "There's nothing at this address.", {

@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { FormattedDate, FormattedMessage, useIntl } from "react-intl";
 import { AdminLayout, initials, SignedIn } from "../components/AdminLayout.tsx";
 import { primaryButtonClass, secondaryButtonClass } from "../components/AuthLayout.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { Field, optionClass, PasswordField, radioClass } from "../components/fields.tsx";
 import { Icon } from "../components/icons.tsx";
+import { OneTimeLink } from "../components/OneTimeLink.tsx";
+import { withPassword } from "../components/PasswordAgain.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { showToast } from "../components/Toast.tsx";
 import { Waiting } from "../components/Waiting.tsx";
@@ -45,59 +47,13 @@ interface PeopleList {
 
 const PEOPLE_KEY = ["people"];
 
-/** The roles someone can give: Admin only by the Owner. Writer comes with reviews (v0.3). */
+/** Something to press that's only its words: what's done with someone less often. */
+const quietButtonClass =
+  "-mx-2 inline-flex min-h-11 items-center rounded-lg px-2 text-left font-medium underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand disabled:opacity-60";
+
+/** The roles someone can give: Admin only by the Owner. A Writer asks for reviews (v0.3). */
 function rolesFor(me: Me): Role[] {
-  return me.user.isOwner ? ["editor", "admin"] : ["editor"];
-}
-
-/**
- * A link made just now, to copy and send however suits. Tend keeps only a hash of it, so it
- * can't be shown again: a new one can always be made.
- */
-function OneTimeLink({ link, label, children }: { link: string; label: string; children: string }) {
-  const intl = useIntl();
-  const inputId = useId();
-  const introRef = useRef<HTMLParagraphElement>(null);
-  const [status, setStatus] = useState("");
-  // It replaces the button that made it, so focus moves here rather than being lost.
-  useLayoutEffect(() => {
-    introRef.current?.focus();
-  }, []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setStatus(intl.formatMessage({ id: "people.copied" }));
-    } catch {
-      setStatus(intl.formatMessage({ id: "people.copyByHand" }));
-    }
-  }
-
-  return (
-    <div className="grid grid-cols-1 gap-3 rounded-2xl bg-mint p-4">
-      <p ref={introRef} tabIndex={-1} className="outline-none">
-        {children}
-      </p>
-      <label htmlFor={inputId} className="sr-only">
-        {label}
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <input
-          id={inputId}
-          readOnly
-          value={link}
-          onFocus={(event) => event.target.select()}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-edge bg-field px-3 font-mono text-sm"
-        />
-        <button type="button" onClick={copy} className={secondaryButtonClass}>
-          <FormattedMessage id="people.copy" />
-        </button>
-      </div>
-      <p role="status" className="text-sm empty:sr-only">
-        {status}
-      </p>
-    </div>
-  );
+  return me.user.isOwner ? ["editor", "writer", "admin"] : ["editor", "writer"];
 }
 
 function InviteForm({ me }: { me: Me }) {
@@ -112,10 +68,12 @@ function InviteForm({ me }: { me: Me }) {
 
   const send = useMutation({
     mutationFn: () =>
-      api<{ invite: Invite; token: string }>("/admin/people/invites", {
-        method: "POST",
-        body: { email, role },
-      }),
+      withPassword(() =>
+        api<{ invite: Invite; token: string }>("/admin/people/invites", {
+          method: "POST",
+          body: { email, role },
+        }),
+      ),
     onSuccess: ({ invite, token }) => {
       setMade({ email: invite.email, link: `${window.location.origin}/admin/invite#${token}` });
       setEmail("");
@@ -224,7 +182,9 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
   /** Changes something about them, with Undo to change it back. */
   const change = useMutation({
     mutationFn: (patch: { role?: Role; disabled?: boolean }) =>
-      api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: patch }),
+      withPassword(() =>
+        api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: patch }),
+      ),
     onSuccess: (changed, patch) => {
       void refresh();
       setRole(changed.role);
@@ -244,7 +204,9 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
         action: {
           label: intl.formatMessage({ id: "list.undo" }),
           run: () => {
-            void api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: before })
+            void withPassword(() =>
+              api<Person>(`/admin/people/${person.id}`, { method: "PATCH", body: before }),
+            )
               .then((back) => {
                 setRole(back.role);
                 void refresh();
@@ -263,11 +225,13 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
   });
   const reset = useMutation({
     mutationFn: () =>
-      api<{ token: string }>(`/admin/people/${person.id}/reset-link`, { method: "POST" }),
+      withPassword(() =>
+        api<{ token: string }>(`/admin/people/${person.id}/reset-link`, { method: "POST" }),
+      ),
     onSuccess: ({ token }) => setResetLink(`${window.location.origin}/admin/reset#${token}`),
   });
   const remove = useMutation({
-    mutationFn: () => api(`/admin/people/${person.id}`, { method: "DELETE" }),
+    mutationFn: () => withPassword(() => api(`/admin/people/${person.id}`, { method: "DELETE" })),
     onSuccess: () => {
       setConfirming(null);
       void refresh();
@@ -320,7 +284,9 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
         </div>
       </div>
       {person.canManage && (
-        <div className="flex flex-wrap items-end gap-3">
+        // Under their name rather than under their picture. What they can do is the one thing
+        // with a box around it, and the rest are words to press, so five buttons don't shout.
+        <div className="grid grid-cols-1 gap-2 sm:pl-16">
           {options.length > 1 && (
             <form
               className="flex flex-wrap items-end gap-2"
@@ -355,40 +321,47 @@ function PersonRow({ me, person }: { me: Me; person: Person }) {
               </button>
             </form>
           )}
-          {!person.disabled && (
-            <button
-              type="button"
-              disabled={reset.isPending}
-              onClick={() => reset.mutate()}
-              className={secondaryButtonClass}
-            >
-              <FormattedMessage id="people.sendReset" />
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={change.isPending}
-            onClick={() => change.mutate({ disabled: !person.disabled })}
-            className={secondaryButtonClass}
-          >
-            <FormattedMessage id={person.disabled ? "people.letIn" : "people.keepOut"} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirming("remove")}
-            className={secondaryButtonClass}
-          >
-            <FormattedMessage id="people.remove" />
-          </button>
-          {me.user.isOwner && !person.disabled && (
-            <button
-              type="button"
-              onClick={() => setConfirming("handOver")}
-              className={secondaryButtonClass}
-            >
-              <FormattedMessage id="people.handOver" />
-            </button>
-          )}
+          {/* Two pairs, so where there isn't room for all four they wrap two and two. */}
+          <div className="flex flex-wrap gap-x-6">
+            <div className="flex flex-wrap gap-x-6">
+              {!person.disabled && (
+                <button
+                  type="button"
+                  disabled={reset.isPending}
+                  onClick={() => reset.mutate()}
+                  className={`${quietButtonClass} text-brand`}
+                >
+                  <FormattedMessage id="people.sendReset" />
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={change.isPending}
+                onClick={() => change.mutate({ disabled: !person.disabled })}
+                className={`${quietButtonClass} text-brand`}
+              >
+                <FormattedMessage id={person.disabled ? "people.letIn" : "people.keepOut"} />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-x-6">
+              {me.user.isOwner && !person.disabled && (
+                <button
+                  type="button"
+                  onClick={() => setConfirming("handOver")}
+                  className={`${quietButtonClass} text-brand`}
+                >
+                  <FormattedMessage id="people.handOver" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setConfirming("remove")}
+                className={`${quietButtonClass} text-danger`}
+              >
+                <FormattedMessage id="people.remove" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
       <p role="alert" className="font-medium text-danger empty:sr-only">
