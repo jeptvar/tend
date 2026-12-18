@@ -148,6 +148,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Cosign signs the image as docker.yml, with GitHub's token for it.
+      id-token: write
     with:
       version: ${{ needs.check.outputs.version }}
 

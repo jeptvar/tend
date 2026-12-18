@@ -48,6 +48,22 @@ Only once, and only whoever owns the names can do it:
 11. When the release has been built and tried on three systems, approve the **publish** job.
 12. The image, what's on npm, and the release's page follow by themselves. Watch them. Sites hear of the version once the release's page has `releases.json`, within a week.
 
+## Checking an image
+
+Every image is signed with [Cosign](https://docs.sigstore.dev/cosign/), keyless: the signature says it was made by `docker.yml` in this repository, and it's in Sigstore's public log. There's no key to keep. The image for each processor has a list of everything in it, an SPDX document, signed beside it the same way. Anyone can check either:
+
+```
+cosign verify ghcr.io/tendcms/tend:0 \
+  --certificate-identity-regexp '^https://github\.com/tendcms/tend/\.github/workflows/docker\.yml@refs/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify-attestation --type spdxjson ghcr.io/tendcms/tend:0.1.0-amd64 \
+  --certificate-identity-regexp '^https://github\.com/tendcms/tend/\.github/workflows/docker\.yml@refs/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+A release's image is signed at its tag, `refs/tags/v0.1.0`, and the weekly one made again for Debian's and Node.js's fixes at `refs/heads/main`, so the pattern takes either.
+
 ## If it goes wrong
 
 - **Before publishing:** nothing has happened. Delete the tag, fix it, and tag again.

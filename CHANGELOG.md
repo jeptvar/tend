@@ -26,5 +26,6 @@ The first version, a developer preview.
 - **Your content as a file:** **Download your content** in Settings → Backups makes a zip of your posts and pages, photos and files, tags, menus, redirects and settings that other programs can read, with nobody's password in it. **Bring in content** adds what's in one to a site, from another Tend or from an earlier copy of the same site: it says first what would come in, only adds what the site doesn't have, and can be undone.
 - **Site Health,** in Settings: how your site and its server are doing, what to fix first, and what to send with a question. Overview says when something has to be fixed.
 - **Updates:** once a week, Tend looks for a newer version, and Overview and Site Health say when there's one, with the steps for where your site runs. It sends nothing about your site. `TEND_UPDATE_CHECK=0` turns it off.
+- **The Docker image is signed** with Cosign, keyless, with a list of everything in it, so anyone can check that it came from this repository's own release.
 - **The command line:** `tendcms start`, `backup`, `restore`, `export --zip`, `import`, `doctor`, `setup-code`, `reset-password` and `theme copy`.
 - Public pages have no JavaScript, and neither they nor the admin ask anything of anyone else's server.
