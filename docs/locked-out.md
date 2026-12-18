@@ -1,6 +1,8 @@
 # Locked out
 
-If you can't sign in, there are three ways back in. None of them needs email.
+If you can't sign in, there are three ways back in. None of them needs email. If you added a [passkey](people.md#passkeys), choose **Use a passkey** where you sign in first: it doesn't need your password.
+
+Each way ends with a new password, and signs you out everywhere. It removes your passkeys too, so whoever had the old password can't keep a way in: add them again from **Account**.
 
 ## Use a recovery code
 
@@ -30,7 +32,7 @@ On the server, if it's in Docker:
 docker compose exec tend tendcms reset-password you@example.com
 ```
 
-It prints the new password, and signs you out everywhere. With an email nobody uses, it lists the ones there are.
+It prints the new password, signs you out everywhere and removes your passkeys. With an email nobody uses, it lists the ones there are.
 
 ## "Too many tries"
 

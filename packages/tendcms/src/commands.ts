@@ -142,7 +142,9 @@ export async function resetPassword(email: string | undefined): Promise<void> {
     const password = generatePassword();
     await resetPasswordAndSignOutEverywhere(orm, user.id, await hashPassword(password), Date.now());
     console.log(`New password for ${user.email}: ${password}`);
-    console.log("It won't be shown again, and this account has been signed out everywhere.");
+    console.log(
+      "It won't be shown again. This account has been signed out everywhere, and its passkeys removed.",
+    );
   } finally {
     db.close();
   }

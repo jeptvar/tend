@@ -36,6 +36,7 @@ So that the admin, the messages and the guide say the same thing for the same th
 | **Person**, **people** | Whoever can sign in | User |
 | **Visitor** | Whoever looks at the site | User, reader |
 | **Recovery kit**, **recovery code** | The way back in without email | Backup codes |
+| **Passkey** | Signing in with a fingerprint, face or screen lock instead of the password | WebAuthn, FIDO, credential, authenticator |
 | **Setup code**, **setup password** | What setup asks for | Token, key |
 | **Backup** | Everything, in one file you keep | Export, snapshot |
 | **Copy** | The data, kept on the server | Snapshot |

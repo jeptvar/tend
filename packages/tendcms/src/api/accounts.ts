@@ -25,7 +25,7 @@ import {
   useToken,
 } from "../db/repo/tokens.ts";
 import { changePassword, findUserByEmail, transferOwnership, type User } from "../db/repo/users.ts";
-import { sessions, users } from "../db/schema.ts";
+import { passkeys, sessions, users } from "../db/schema.ts";
 import { uuidv7 } from "../ids.ts";
 import { parseBody, readJson } from "./admin/routing.ts";
 import { ApiError, tooManyTries } from "./errors.ts";
@@ -263,6 +263,8 @@ export function registerAccountRoutes(app: Hono, options: AccountRouteOptions): 
         // password Tend generated. They're signed in here, on a device that's known from now.
         tx.update(users).set({ passwordHash }).where(eq(users.id, person.id)).run();
         tx.delete(sessions).where(eq(sessions.userId, person.id)).run();
+        // So do their passkeys: one added by whoever had the old password would outlast it.
+        tx.delete(passkeys).where(eq(passkeys.userId, person.id)).run();
         revokeResetLinks(tx, person.id, now());
       },
       { behavior: "immediate" },

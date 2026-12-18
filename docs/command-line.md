@@ -11,7 +11,7 @@ In your site's folder, if it was made with npm, as `npx tendcms <command>`. In D
 | `import <file>` | Brings in a zip from `export --zip`: only what this site doesn't have. With `--dry-run`, it says what would come in and changes nothing. | no: stop it. `--dry-run`: yes |
 | `doctor` | Checks what Tend needs to run here, and says how to fix what's wrong. It changes nothing. | yes |
 | `setup-code` | Shows the code that setup asks for. | yes |
-| `reset-password <email>` | Gives an account a new password, and signs it out everywhere. | yes |
+| `reset-password <email>` | Gives an account a new password, signs it out everywhere and removes its passkeys. | yes |
 | `theme copy <from> <to>` | Starts a [theme of your own](themes.md) from a copy of another. Tend comes with `meadow`. | yes |
 
 `--help` lists them, and `--version` says which Tend it is.

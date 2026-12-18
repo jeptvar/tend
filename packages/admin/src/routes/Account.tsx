@@ -15,11 +15,14 @@ import { primaryButtonClass, secondaryButtonClass } from "../components/AuthLayo
 import { Disclosure } from "../components/Disclosure.tsx";
 import { Field, optionClass, PasswordField, radioClass } from "../components/fields.tsx";
 import { NewPasswordField, tooShort } from "../components/NewPasswordField.tsx";
+import { PasskeyProblem } from "../components/PasskeyProblem.tsx";
+import { withPassword } from "../components/PasswordAgain.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { showToast } from "../components/Toast.tsx";
 import { Waiting } from "../components/Waiting.tsx";
 import { ApiError, api, errorText } from "../lib/api.ts";
 import { type Appearance, appearance, setAppearance } from "../lib/appearance.ts";
+import { addPasskey, type ListedPasskey, PASSKEYS_KEY, passkeySupport } from "../lib/passkeys.ts";
 import { ME_KEY, type Me } from "../lib/queries.ts";
 import {
   downloadKit,
@@ -394,6 +397,151 @@ function DevicesSection() {
   );
 }
 
+/**
+ * Passkeys (PLAN.md §12, v0.3): signing in with what unlocks a device instead of the password.
+ * Adding one asks for the password again; removing one doesn't, and Undo puts it back.
+ */
+function PasskeysSection() {
+  const intl = useIntl();
+  const queryClient = useQueryClient();
+  const support = passkeySupport();
+  const listed = useQuery({
+    queryKey: PASSKEYS_KEY,
+    queryFn: () => api<{ passkeys: ListedPasskey[] }>("/auth/passkeys"),
+  });
+  const add = useMutation({
+    mutationFn: () => withPassword(addPasskey),
+    onSuccess: (data) => {
+      queryClient.setQueryData(PASSKEYS_KEY, data);
+      showToast({ message: intl.formatMessage({ id: "passkeys.added" }) });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (passkey: ListedPasskey) =>
+      api<{ undoId: string }>(`/auth/passkeys/${encodeURIComponent(passkey.id)}`, {
+        method: "DELETE",
+      }),
+    onSuccess: ({ undoId }, passkey) => {
+      queryClient.setQueryData<{ passkeys: ListedPasskey[] }>(
+        PASSKEYS_KEY,
+        (data) => data && { passkeys: data.passkeys.filter((each) => each.id !== passkey.id) },
+      );
+      showToast({
+        message: intl.formatMessage(
+          { id: "passkeys.removed" },
+          { device: deviceName(intl, passkey) },
+        ),
+        action: {
+          label: intl.formatMessage({ id: "list.undo" }),
+          run: () => {
+            void api("/auth/passkeys/undo", { method: "POST", body: { undoId } })
+              .then(() => queryClient.invalidateQueries({ queryKey: PASSKEYS_KEY }))
+              .catch((error: unknown) =>
+                showToast({
+                  message: errorText(error, intl.formatMessage({ id: "offline.body" })),
+                  sticky: true,
+                }),
+              );
+          },
+        },
+      });
+    },
+    // Gone already, perhaps from another device: the list catches up either way.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PASSKEYS_KEY }),
+  });
+  const problem = add.error ?? remove.error ?? listed.error;
+  const here = window.location.hostname;
+  return (
+    <Section heading="passkeys.heading">
+      <p>
+        <FormattedMessage id="passkeys.about" />
+      </p>
+      {listed.data && listed.data.passkeys.length > 0 && (
+        <ul className="divide-y divide-line rounded-2xl border border-line">
+          {listed.data.passkeys.map((passkey) => (
+            <li
+              key={passkey.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3"
+            >
+              <div className="min-w-0">
+                <p className="font-semibold [overflow-wrap:anywhere]">
+                  {deviceName(intl, passkey)}
+                </p>
+                <p className="text-sm text-muted">
+                  <FormattedMessage
+                    id="passkeys.addedOn"
+                    values={{ date: intl.formatDate(passkey.createdAt, { dateStyle: "medium" }) }}
+                  />
+                  {" · "}
+                  {passkey.lastUsedAt === null ? (
+                    <FormattedMessage id="passkeys.notUsed" />
+                  ) : (
+                    <FormattedMessage
+                      id="account.lastUsed"
+                      values={{ when: sinceText(intl, passkey.lastUsedAt) }}
+                    />
+                  )}
+                </p>
+                {passkey.synced && (
+                  <p className="text-sm text-muted">
+                    <FormattedMessage id="passkeys.synced" />
+                  </p>
+                )}
+                {passkey.address !== here && (
+                  <p className="text-sm text-muted [overflow-wrap:anywhere]">
+                    <FormattedMessage
+                      id="passkeys.elsewhere"
+                      values={{ address: passkey.address }}
+                    />
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={remove.isPending}
+                aria-label={intl.formatMessage(
+                  { id: "passkeys.removeOne" },
+                  { device: deviceName(intl, passkey) },
+                )}
+                onClick={() => {
+                  add.reset();
+                  remove.mutate(passkey);
+                }}
+                className={secondaryButtonClass}
+              >
+                <FormattedMessage id="passkeys.remove" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p role="alert" className="font-medium text-danger empty:sr-only">
+        {problem ? <PasskeyProblem error={problem} doing="add" /> : null}
+      </p>
+      {support === "works" ? (
+        <div>
+          <button
+            type="button"
+            aria-disabled={add.isPending}
+            onClick={() => {
+              if (add.isPending) return;
+              remove.reset();
+              add.mutate();
+            }}
+            className={`${secondaryButtonClass} aria-disabled:opacity-60`}
+          >
+            <FormattedMessage id={add.isPending ? "passkeys.adding" : "passkeys.add"} />
+          </button>
+        </div>
+      ) : (
+        <p className="text-muted">
+          <FormattedMessage id={`passkeys.cant.${support}`} />
+        </p>
+      )}
+    </Section>
+  );
+}
+
 function AppearanceSection() {
   const intl = useIntl();
   const name = useId();
@@ -660,6 +808,7 @@ function AccountScreen({ me }: { me: Me }) {
           </div>
           {kit}
           <div className="print:hidden">
+            <PasskeysSection />
             <DevicesSection />
             <AppearanceSection />
           </div>

@@ -33,8 +33,10 @@ import { countEntries } from "../content/entries.ts";
 import { isLocale, settingValue } from "../content/settings.ts";
 import { keepPictures, loadStarter, removePictures } from "../content/starters.ts";
 import type { Orm } from "../db/client.ts";
+import type { Passkey } from "../db/repo/passkeys.ts";
 import {
   createSessionIfPasswordUnchanged,
+  createSessionWithPasskey,
   deleteSession,
   deleteUserSessions,
   notePasswordTyped,
@@ -45,6 +47,7 @@ import { getSetting } from "../db/repo/settings.ts";
 import { replaceRecoveryKit } from "../db/repo/tokens.ts";
 import {
   findUserByEmail,
+  findUserById,
   ownerExists,
   touchLastSeen,
   type User,
@@ -56,6 +59,7 @@ import type { SiteAddress } from "../site-address.ts";
 import type { DataRiskDetails } from "../volume.ts";
 import { registerAccountRoutes } from "./accounts.ts";
 import { ApiError, type ApiErrorDetails, tendIsBusy, tooManyTries } from "./errors.ts";
+import { registerPasskeyRoutes } from "./passkeys.ts";
 import { type Restoring, registerRestoreRoutes } from "./restores.ts";
 
 export interface AuthOptions extends SetupCodeSource {
@@ -266,6 +270,33 @@ export function createAuthRoutes(options: AuthOptions): Hono {
     });
   }
 
+  /**
+   * Signs in someone a passkey of theirs just did, as a password does: a new token, the old
+   * one ended, and this device noted as theirs. False if the passkey went meanwhile.
+   */
+  async function startPasskeySession(c: Context, user: User, passkey: Passkey): Promise<boolean> {
+    const token = await createSessionWithPasskey(orm, {
+      userId: user.id,
+      passkeyId: passkey.id,
+      userAgent: c.req.header("user-agent")?.slice(0, 200) ?? null,
+      ipPrefix: storedIpPrefix(clientIp(c, trustProxy)),
+      now: now(),
+    });
+    if (!token) return false;
+    const previous = getCookie(c, sessionCookie());
+    if (previous) await deleteSession(orm, previous);
+    setCookie(c, sessionCookie(), token, {
+      ...cookieBase(),
+      maxAge: SESSION_COOKIE_MAX_AGE_SECONDS,
+    });
+    setCookie(c, deviceCookie(), createDeviceCookie(secretKey, user.email.toLowerCase(), now()), {
+      ...cookieBase(),
+      maxAge: DEVICE_COOKIE_MAX_AGE_SECONDS,
+    });
+    await touchLastSeen(orm, user.id, now());
+    return true;
+  }
+
   async function requireUser(c: Context): Promise<User> {
     const user = await currentUser(c, orm, address.secure, now());
     if (!user) {
@@ -420,6 +451,17 @@ export function createAuthRoutes(options: AuthOptions): Hono {
     },
     confirmPassword,
     publicUser,
+  });
+
+  registerPasskeyRoutes(app, {
+    orm,
+    trustProxy,
+    now,
+    requireUser,
+    sessionCookie,
+    startSession: startPasskeySession,
+    publicUser,
+    findUser: (id) => findUserById(orm, id),
   });
 
   const setupBackup = registerRestoreRoutes(app, {

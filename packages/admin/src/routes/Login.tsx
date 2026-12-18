@@ -7,12 +7,14 @@ import {
   CannotReachTend,
   Loading,
   primaryButtonClass,
+  secondaryButtonClass,
   textLinkClass,
 } from "../components/AuthLayout.tsx";
 import { Field, PasswordField } from "../components/fields.tsx";
-import { Problem } from "../components/Problem.tsx";
+import { PasskeyProblem } from "../components/PasskeyProblem.tsx";
 import { ApiError, api } from "../lib/api.ts";
 import { nextPath } from "../lib/next-path.ts";
+import { passkeySupport, signInWithPasskey } from "../lib/passkeys.ts";
 import { confirmSignedIn, useMe, useSetupStatus } from "../lib/queries.ts";
 import { useSetup } from "../lib/setup-state.tsx";
 
@@ -32,20 +34,22 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [missing, setMissing] = useState<"email" | "password" | null>(null);
 
+  function signedIn() {
+    rememberedEmail = "";
+    setup.setClosedElsewhere(false);
+    // A Private site sends visitors here from the page they wanted, so that's where they
+    // go back to. It's outside the admin, so it's a whole new page, not a route in here.
+    const next = nextPath(window.location.search, window.location.origin);
+    if (next) window.location.assign(next);
+    else navigate("/", { replace: true });
+  }
+
   const signIn = useMutation({
     mutationFn: async () => {
       await api("/auth/login", { method: "POST", body: { email, password } });
       await confirmSignedIn(queryClient, intl.formatMessage({ id: "auth.cookieRefused" }));
     },
-    onSuccess: () => {
-      rememberedEmail = "";
-      setup.setClosedElsewhere(false);
-      // A Private site sends visitors here from the page they wanted, so that's where they
-      // go back to. It's outside the admin, so it's a whole new page, not a route in here.
-      const next = nextPath(window.location.search, window.location.origin);
-      if (next) window.location.assign(next);
-      else navigate("/", { replace: true });
-    },
+    onSuccess: signedIn,
     onError: (error) => {
       // Only a password that was judged wrong is worth clearing. After a dropped
       // connection, it would just mean typing a long one again on a phone.
@@ -53,6 +57,16 @@ export function Login() {
       passwordRef.current?.focus();
     },
   });
+
+  // A passkey says whose it is, so there's nothing to type (PLAN.md §12, v0.3).
+  const withPasskey = useMutation({
+    mutationFn: async () => {
+      await signInWithPasskey();
+      await confirmSignedIn(queryClient, intl.formatMessage({ id: "auth.cookieRefused" }));
+    },
+    onSuccess: signedIn,
+  });
+  const problem = signIn.error ?? withPasskey.error;
 
   if ((me.isPending && !me.data) || status.isPending) return <Loading />;
   if (status.isError && !status.data) {
@@ -78,6 +92,7 @@ export function Login() {
       passwordRef.current?.focus();
     } else {
       setMissing(null);
+      withPasskey.reset();
       signIn.mutate();
     }
   }
@@ -143,7 +158,7 @@ export function Login() {
         />
         {/* Always mounted: screen readers can miss a live region added along with its text. */}
         <p role="alert" className="font-medium text-danger empty:sr-only">
-          {signIn.isError && <Problem error={signIn.error} />}
+          {problem ? <PasskeyProblem error={problem} doing="use" /> : null}
         </p>
         <div className="flex items-center justify-between gap-4">
           <Link href="/login/forgot" className={textLinkClass}>
@@ -153,6 +168,24 @@ export function Login() {
             <FormattedMessage id={signIn.isPending ? "login.signingIn" : "login.submit"} />
           </button>
         </div>
+        {passkeySupport() === "works" && (
+          <div className="border-t border-line pt-6">
+            <button
+              type="button"
+              aria-disabled={withPasskey.isPending}
+              onClick={() => {
+                if (withPasskey.isPending) return;
+                signIn.reset();
+                withPasskey.mutate();
+              }}
+              className={`${secondaryButtonClass} w-full aria-disabled:opacity-60`}
+            >
+              <FormattedMessage
+                id={withPasskey.isPending ? "login.passkeyWaiting" : "login.passkey"}
+              />
+            </button>
+          </div>
+        )}
       </form>
     </AuthLayout>
   );

@@ -49,3 +49,13 @@ Beside the person who'll have it, who has to be an Admin, choose **Make them the
 ## Where you're signed in
 
 **Account** lists each device you're signed in on, this one first, with when each was last used and when you signed in there. If you signed in on a computer that isn't yours, choose **Sign out** beside it. **Sign out everywhere** signs out all of them, this one included.
+
+## Passkeys
+
+A passkey signs you in with your fingerprint, face or screen lock instead of your password. In **Account**, choose **Add a passkey**, type your password if Tend asks for it, and do what your device asks. Next time, choose **Use a passkey** where you sign in: there's nothing to type.
+
+- A passkey works at the address it was added at, and nowhere else. After you [connect your domain](connect-your-domain.md), add one again at the new address. The list says where each older one works.
+- A passkey your phone or computer keeps in its password manager, such as iCloud Keychain or Google Password Manager, is on your other devices too. The list says **Synced to your other devices** beside it.
+- Browsers make passkeys only at an address that starts with https, or at `localhost` on your own computer. At an address made of numbers, like `192.168.1.20`, they don't.
+- **Remove** takes one away, and **Undo** puts it back. Remove any that's on a device you've lost.
+- Your password still works. A new password from a reset, with a link, a recovery code or on the server, removes your passkeys too, so whoever had the old password can't keep a way in: add them again afterwards. Changing your password in **Account** keeps them.

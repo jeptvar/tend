@@ -67,6 +67,38 @@ export const sessions = sqliteTable(
 );
 
 /**
+ * Passkeys (PLAN.md §8, v0.3): a way to sign in with what unlocks a device, its fingerprint,
+ * face or PIN, instead of a password. Only the public half of each key is kept, so a copy of
+ * this table lets nobody in. Each works only at the address it was made at.
+ */
+export const passkeys = sqliteTable(
+  "passkeys",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The ID the device gave it, base64url, which a sign-in names it by. */
+    credentialId: text("credential_id").notNull().unique(),
+    /** The name of the host it was made at, without the port: it works there and nowhere else. */
+    rpId: text("rp_id").notNull(),
+    /** Its public key, as COSE, base64url. */
+    publicKey: text("public_key").notNull(),
+    /** How many times the device says it's been used, which only goes up. */
+    counter: integer("counter").notNull().default(0),
+    /** How the browser can reach it: "internal", "hybrid", "usb" and so on. */
+    transports: text("transports", { mode: "json" }).$type<string[]>(),
+    /** 1 when it's kept in a password manager that copies it to the person's other devices. */
+    synced: integer("synced").notNull().default(0),
+    /** The browser it was made in, to name it by, as a session's is. */
+    userAgent: text("user_agent"),
+    createdAt: integer("created_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (t) => [index("passkeys_by_user").on(t.userId)],
+);
+
+/**
  * Links and codes that let someone in once: invites, reset links and recovery codes
  * (PLAN.md §8 and §12). Only a hash of each is kept, so a copy of this table lets nobody in.
  * 'setup' and 'preview' are for later.

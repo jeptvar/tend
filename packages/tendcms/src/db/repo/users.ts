@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Orm } from "../client.ts";
-import { sessions, users } from "../schema.ts";
+import { passkeys, sessions, users } from "../schema.ts";
 import { revokeResetLinks } from "./tokens.ts";
 
 export type User = typeof users.$inferSelect;
@@ -10,6 +10,10 @@ export async function ownerExists(orm: Orm): Promise<boolean> {
 }
 
 /** Emails compare case-insensitively, because the column is COLLATE NOCASE. */
+export async function findUserById(orm: Orm, id: string): Promise<User | undefined> {
+  return orm.select().from(users).where(eq(users.id, id)).get();
+}
+
 export async function findUserByEmail(orm: Orm, email: string): Promise<User | undefined> {
   return orm.select().from(users).where(eq(users.email, email)).get();
 }
@@ -56,6 +60,9 @@ export async function resetPasswordAndSignOutEverywhere(
         .where(eq(users.id, userId))
         .run();
       tx.delete(sessions).where(eq(sessions.userId, userId)).run();
+      // A reset starts again from one way in, the new password: a passkey whoever had the
+      // old one added would otherwise outlast it.
+      tx.delete(passkeys).where(eq(passkeys.userId, userId)).run();
       revokeResetLinks(tx, userId, now);
     },
     { behavior: "immediate" },

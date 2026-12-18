@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, lt, or } from "drizzle-orm";
 import type { Orm } from "../client.ts";
-import { sessions, users } from "../schema.ts";
+import { passkeys, sessions, users } from "../schema.ts";
 import type { User } from "./users.ts";
 
 const SLIDING_MS = 14 * 24 * 60 * 60 * 1000;
@@ -36,7 +36,6 @@ export async function createSessionIfPasswordUnchanged(
     now: number;
   },
 ): Promise<string | null> {
-  const token = randomBytes(32).toString("base64url");
   return orm.transaction(
     (tx) => {
       const user = tx
@@ -45,27 +44,63 @@ export async function createSessionIfPasswordUnchanged(
         .where(eq(users.id, input.userId))
         .get();
       if (user?.passwordHash !== input.verifiedHash || user.disabledAt !== null) return null;
-
-      tx.delete(sessions)
-        .where(and(eq(sessions.userId, input.userId), lt(sessions.expiresAt, input.now)))
-        .run();
-      tx.insert(sessions)
-        .values({
-          id: tokenId(token),
-          userId: input.userId,
-          createdAt: input.now,
-          lastUsedAt: input.now,
-          expiresAt: input.now + SLIDING_MS,
-          userAgent: input.userAgent,
-          ipPrefix: input.ipPrefix,
-          // Signing in is typing the password.
-          confirmedAt: input.now,
-        })
-        .run();
-      return token;
+      return insertSession(tx, input);
     },
     { behavior: "immediate" },
   );
+}
+
+/**
+ * Starts a session for someone a passkey of theirs just signed in, unless the passkey was
+ * taken away or they can't sign in any more, since it was checked.
+ */
+export async function createSessionWithPasskey(
+  orm: Orm,
+  input: {
+    userId: string;
+    passkeyId: string;
+    userAgent: string | null;
+    ipPrefix: string | null;
+    now: number;
+  },
+): Promise<string | null> {
+  return orm.transaction(
+    (tx) => {
+      const found = tx
+        .select({ disabledAt: users.disabledAt })
+        .from(passkeys)
+        .innerJoin(users, eq(users.id, passkeys.userId))
+        .where(and(eq(passkeys.id, input.passkeyId), eq(passkeys.userId, input.userId)))
+        .get();
+      if (!found || found.disabledAt !== null) return null;
+      return insertSession(tx, input);
+    },
+    { behavior: "immediate" },
+  );
+}
+
+function insertSession(
+  tx: Pick<Orm, "delete" | "insert">,
+  input: { userId: string; userAgent: string | null; ipPrefix: string | null; now: number },
+): string {
+  const token = randomBytes(32).toString("base64url");
+  tx.delete(sessions)
+    .where(and(eq(sessions.userId, input.userId), lt(sessions.expiresAt, input.now)))
+    .run();
+  tx.insert(sessions)
+    .values({
+      id: tokenId(token),
+      userId: input.userId,
+      createdAt: input.now,
+      lastUsedAt: input.now,
+      expiresAt: input.now + SLIDING_MS,
+      userAgent: input.userAgent,
+      ipPrefix: input.ipPrefix,
+      // Signing in is typing the password, or using a passkey, which is at least as good.
+      confirmedAt: input.now,
+    })
+    .run();
+  return token;
 }
 
 /** The signed-in person for a token, extending the session if it's in use. */

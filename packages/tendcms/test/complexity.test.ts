@@ -19,14 +19,16 @@ const MANIFEST = JSON.parse(readFileSync(join(import.meta.dirname, "..", "packag
 const RUNTIME = ["@node-rs/argon2", "better-sqlite3", "sharp"];
 
 describe("the complexity budget", () => {
-  test("the database has at most 14 tables", async () => {
+  // 14 at v0.1, and the plan's table of tables adds passkeys at v0.3, on the way to 21 at 1.0
+  // (PLAN.md P11 and §8). A new one fails this until the plan says so.
+  test("the database has at most 15 tables", async () => {
     const { db } = await makeApp();
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
       .pluck()
       .all();
     expect(tables.length).toBeGreaterThan(5);
-    expect(tables.length, (tables as string[]).join(", ")).toBeLessThanOrEqual(14);
+    expect(tables.length, (tables as string[]).join(", ")).toBeLessThanOrEqual(15);
   });
 
   test("installing Tend brings 3 packages of its own choosing, pinned exactly", () => {
